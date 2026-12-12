@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RefreshCw, Radio, Search, ChevronRight, CalendarDays, Trophy, Gamepad2, BarChart3, Layers, Flag, Users, Star } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { esports } from '../api/esports'
+import { esportsProvider, setEsportsProvider } from '../utils/esports-provider'
 import { useEsportsRefresh } from '../composables/useEsportsRefresh'
 import { itemsOf, localDate, matchInfo, matchState, gameName, uniqueMatches, teamName, score } from '../utils/esports'
 import EsportsMatches from '../components/esports/EsportsMatches.vue'
@@ -15,8 +16,13 @@ import CustomSelect from '../components/CustomSelect.vue'
 import '../styles/esports.css'
 
 const route = useRoute(), router = useRouter()
-const game = computed(() => route.query.game === 'val' ? 'val' : 'csgo')
-const tab = computed(() => ['schedule','result','event','ranking','data','series'].includes(route.query.tab) ? route.query.tab : 'schedule')
+const provider = esportsProvider
+const game = computed(() => provider.value === 'pw' ? 'csgo' : route.query.game === 'val' ? 'val' : 'csgo')
+const tab = computed(() => {
+    const value = route.query.tab
+    if (provider.value === 'pw' && value === 'series') return 'schedule'
+    return ['schedule','result','event','ranking','data','series'].includes(value) ? value : 'schedule'
+})
 const loading = ref(false), error = ref(''), updateError = ref(''), loadingMore = ref(false), hasMore = ref(true)
 const rows = ref([]), matches = ref([]), events = ref([]), series = ref([])
 const date = ref(localDate()), scheduleDate = ref(localDate()), search = ref(''), status = ref('all'), eventStatus = ref('upcoming')
@@ -41,7 +47,13 @@ const seriesOptions = computed(()=>seriesEventRows.value.map(e=>({value:e.tt_id 
 const currentSeriesEvent = computed(()=>seriesEventRows.value.find(e=>(e.tt_id || e.basic_info?.id || e.id)===seriesEventId.value))
 function switchLeague(value) { seriesLeague.value=value; seriesRegion.value=seriesRegions.value[0]?.value || ''; loadSeriesEvents() }
 let sequence = 0, seriesSequence = 0, disposed = false, resetting = false
-const tabs = computed(() => [{value:'schedule',label:'赛程',icon:CalendarDays}, {value:'result',label:'赛果',icon:Flag}, {value:'event',label:'赛事',icon:Trophy}, {value:'ranking',label:'排行榜',icon:BarChart3}, {value:'data',label:'数据',icon:Layers}, ...(game.value === 'csgo' ? [{value:'series',label:'系列赛',icon:Gamepad2}] : [])])
+const tabs = computed(() => [{value:'schedule',label:'赛程',icon:CalendarDays}, {value:'result',label:'赛果',icon:Flag}, {value:'event',label:'赛事',icon:Trophy}, {value:'ranking',label:'排行榜',icon:BarChart3}, {value:'data',label:'数据',icon:Layers}, ...(game.value === 'csgo' && provider.value === '5e' ? [{value:'series',label:'系列赛',icon:Gamepad2}] : [])])
+function switchProvider(value) {
+    if (provider.value === value) return
+    setEsportsProvider(value)
+    const current = route.query.tab
+    if (value === 'pw' && (route.query.game === 'val' || current === 'series')) router.replace({ path:'/entertainment', query:{ game:'csgo', tab: current === 'series' ? 'schedule' : (current || 'schedule') } })
+}
 const needsEvent = computed(() => tab.value === 'data' || (tab.value === 'ranking' && game.value === 'val' && kind.value === 'player'))
 const eventOptions = computed(() => events.value.map(e => ({value:e.basic_info?.id,label:e.basic_info?.disp_name || '赛事'})).filter(e=>e.value))
 const regionOptions = [{value:'',label:'全部赛区'},{value:'amers',label:'美洲'},{value:'emea',label:'EMEA'},{value:'pacific',label:'太平洋'},{value:'cn',label:'中国'}]
@@ -125,7 +137,7 @@ async function load(append = false, quiet = false) {
     } catch(e) { if (token === sequence && !disposed) { if (quiet || append) updateError.value = e.message; else error.value = e.message } }
     finally { if (token === sequence && !disposed) { loading.value = false; loadingMore.value = false } }
 }
-watch(() => [game.value,tab.value], async (values, old) => { resetting = true; sequence++; seriesSequence++; events.value = []; selectedEvent.value = ''; search.value = ''; if(old && values[0]!==old[0]) { region.value='';kind.value='team' } await nextTick();resetting=false;if(!disposed)load() }, {immediate:true})
+watch(() => [game.value,tab.value,provider.value], async (values, old) => { resetting = true; sequence++; seriesSequence++; events.value = []; selectedEvent.value = ''; search.value = ''; if(old && (values[0]!==old[0] || values[2]!==old[2])) { region.value='';kind.value='team' } await nextTick();resetting=false;if(!disposed)load() }, {immediate:true})
 watch([date,scheduleDate,eventStatus,kind,metric,region], () => {if(!resetting)load()})
 watch(rankingSource,()=>{if(region.value)region.value='';else load()})
 useEsportsRefresh(() => load(false,true),30000,() => tab.value === 'schedule' && !loading.value && !loadingMore.value && page.value === 1)
@@ -133,8 +145,8 @@ onBeforeUnmount(() => { disposed = true; sequence++; seriesSequence++ })
 </script>
 <template>
     <div class="es-page es-overview">
-        <header class="es-overview-heading"><div><span class="es-kicker">5E PLAY · ESPORTS DATA</span><h1><span class="es-five-mark">5E</span>娱乐专区<span class="es-heading-label">赛事数据中心</span><span v-if="matchCounts.live" class="es-live-pill"><i></i>LIVE</span></h1></div><div class="es-overview-update"><span v-if="updatedAt">更新于 {{ updatedAt }}</span><button class="es-icon-btn" :disabled="loading" title="刷新赛事" @click="load()"><RefreshCw :class="{'es-spin':loading}" :size="18" /></button></div></header>
-        <div class="es-navigation"><div class="es-game-switch"><button :class="{active:game==='csgo'}" @click="navigate({game:'csgo',tab:'schedule'})"><span class="es-game-mark cs">CS</span><b>CS</b><small>Counter-Strike</small></button><button :class="{active:game==='val'}" @click="navigate({game:'val',tab:'schedule'})"><span class="es-game-mark val">V</span><b>VAL</b><small>VALORANT</small></button></div>
+        <header class="es-overview-heading"><div><span class="es-kicker">{{ provider==='pw' ? 'WANMEI · ESPORTS DATA' : '5E PLAY · ESPORTS DATA' }}</span><div class="es-heading-main"><h1><span class="es-five-mark">{{ provider==='pw' ? '完美' : '5E' }}</span>娱乐专区<span class="es-heading-label">赛事数据中心</span><span v-if="matchCounts.live" class="es-live-pill"><i></i>LIVE</span></h1><div class="es-provider-switch" role="group" aria-label="赛事数据源"><button :class="{active:provider==='5e'}" :aria-pressed="provider==='5e'" @click="switchProvider('5e')">5E</button><button :class="{active:provider==='pw'}" :aria-pressed="provider==='pw'" @click="switchProvider('pw')">完美</button></div></div></div><div class="es-overview-update"><span v-if="updatedAt">更新于 {{ updatedAt }}</span><button class="es-icon-btn" :disabled="loading" title="刷新赛事" @click="load()"><RefreshCw :class="{'es-spin':loading}" :size="18" /></button></div></header>
+        <div class="es-navigation"><div class="es-game-switch"><button :class="{active:game==='csgo'}" @click="navigate({game:'csgo',tab:'schedule'})"><span class="es-game-mark cs">CS</span><b>CS</b><small>Counter-Strike</small></button><button v-if="provider!=='pw'" :class="{active:game==='val'}" @click="navigate({game:'val',tab:'schedule'})"><span class="es-game-mark val">V</span><b>VAL</b><small>VALORANT</small></button></div>
             <nav class="es-tabs es-main-tabs"><button v-for="item in tabs" :key="item.value" :class="{active:tab===item.value}" @click="navigate({tab:item.value})"><component :is="item.icon" :size="17" />{{ item.label }}</button></nav>
         </div>
         <div v-if="tab==='schedule' && !loading && !error" class="es-summary-strip"><div><CalendarDays :size="20" /><span>当前赛程<b>{{ matches.length }} 场</b></span></div><div><Radio :size="20" /><span>正在进行<b class="es-green">{{ matchCounts.live }} 场</b></span></div><div><CalendarDays :size="20" /><span>即将开始<b>{{ matchCounts.upcoming }} 场</b></span></div><div><Trophy :size="20" /><span>覆盖赛事<b>{{ matchCounts.events }} 项</b></span></div></div>
@@ -149,7 +161,7 @@ onBeforeUnmount(() => { disposed = true; sequence++; seriesSequence++ })
             <template v-if="tab==='schedule'"><label class="es-date-control"><CalendarDays :size="15" /><input v-model="scheduleDate" type="date" aria-label="赛程日期" /></label><button v-if="scheduleDate" class="es-button" @click="scheduleDate=''">全部日期</button><CustomSelect v-model="status" :options="statusOptions" /></template>
             <label v-if="tab==='result'" class="es-date-control"><CalendarDays :size="15" /><input v-model="date" type="date" aria-label="赛果日期" /></label>
             <CustomSelect v-if="tab==='event'" v-model="eventStatus" :options="eventStatusOptions" />
-            <template v-if="tab==='ranking' && game==='csgo' && kind==='team'"><div class="es-ranking-sources"><button :class="{active:rankingSource==='vrs'}" @click="rankingSource='vrs'">VRS 排名</button><button :class="{active:rankingSource==='hltv'}" @click="rankingSource='hltv'">HLTV 排名</button></div><CustomSelect v-if="rankingSource==='vrs'" v-model="region" :options="vrsRegionOptions" /></template>
+            <template v-if="tab==='ranking' && game==='csgo' && kind==='team' && provider!=='pw'"><div class="es-ranking-sources"><button :class="{active:rankingSource==='vrs'}" @click="rankingSource='vrs'">VRS 排名</button><button :class="{active:rankingSource==='hltv'}" @click="rankingSource='hltv'">HLTV 排名</button></div><CustomSelect v-if="rankingSource==='vrs'" v-model="region" :options="vrsRegionOptions" /></template>
             <CustomSelect v-if="needsEvent" v-model="selectedEvent" :options="eventOptions" placeholder="选择赛事" @update:model-value="load()" />
             <CustomSelect v-if="game==='val' && tab==='ranking' && kind==='team'" v-model="region" :options="regionOptions" />
             <CustomSelect v-if="needsEvent && game==='val'" v-model="metric" :options="metricOptions" />
@@ -157,7 +169,7 @@ onBeforeUnmount(() => { disposed = true; sequence++; seriesSequence++ })
         </div><label v-if="tab!=='series'" class="es-search"><Search :size="15" /><input v-model="search" :placeholder="tab==='event' ? '搜索赛事' : '搜索战队 / 选手'" aria-label="筛选列表" /></label></div>
         <p v-if="updateError" class="es-warning">{{ updateError }}</p>
         <div v-if="loading" class="es-state"><RefreshCw class="es-spin" :size="24" />加载赛事数据</div>
-        <div v-else-if="error" class="es-state"><p>{{ error }}</p><button class="es-button" @click="load()">重试</button><button v-if="tab==='ranking' && rankingSource==='vrs'" class="es-button" @click="rankingSource='hltv'">查看 HLTV 排名</button></div>
+        <div v-else-if="error" class="es-state"><p>{{ error }}</p><button class="es-button" @click="load()">重试</button><button v-if="tab==='ranking' && rankingSource==='vrs' && provider!=='pw'" class="es-button" @click="rankingSource='hltv'">查看 HLTV 排名</button></div>
         <section v-else-if="tab==='schedule' || tab==='result'" class="es-overview-content"><div class="es-list-heading"><h2>{{ tab==='schedule' ? '赛程' : '赛果' }}</h2><span>{{ visibleMatches.length }} 场比赛</span></div><EsportsMatches :rows="visibleMatches" :game="game" /><div v-if="!visibleMatches.length" class="es-state">暂无符合条件的比赛</div></section>
         <section v-else-if="tab==='event'" class="es-overview-content es-events-content"><section v-for="group in eventGroups" :key="group.label" class="es-month-group"><header class="es-list-heading"><h2>{{ group.label }}</h2><span>{{ group.items.length }} 项赛事</span></header><div class="es-tournaments-grid"><EsportsEventCard v-for="event in group.items" :key="event.basic_info?.id" :event="event" :game="game" :saved="favorites.includes(event.basic_info?.id)" @favorite="toggleFavorite" /></div></section><div v-if="!visibleEvents.length" class="es-state">{{ eventFilter==='favorites' ? '还没有收藏赛事，点击赛事卡右上角的星标即可收藏' : '暂无符合条件的赛事' }}</div></section>
         <section v-else-if="tab==='ranking' || tab==='data'" class="es-overview-content"><div class="es-list-heading"><h2>{{ needsEvent ? '赛事统计' : `${gameName(game)} ${kind==='team' ? '战队' : '选手'}排行榜` }}</h2><label><input v-model="expanded" type="checkbox" />全部指标</label></div><p v-if="tab==='ranking' && game==='csgo' && kind==='team' && rankingSource==='vrs' && (rankPublication || rankSourceLabel)" class="es-ranking-attribution">{{ rankSourceLabel || 'VRS 榜单' }}<template v-if="rankPublication"> · 发布于 {{ rankPublication }}</template><a v-if="rankSourceUrl" :href="rankSourceUrl" target="_blank" rel="noopener noreferrer">查看来源<ChevronRight :size="12" /></a></p><EsportsRanking v-if="tab==='ranking' && kind==='team'" :rows="visibleRanks" :source="game==='csgo'?rankingSource:'val'" :source-label="rankSourceLabel" :expanded="expanded" /><EsportsStats v-else :rows="visibleRanks" :game="game" :expanded="expanded" /></section>

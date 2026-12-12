@@ -47,7 +47,8 @@ const props = defineProps({
     label: {
         type: String,
         default: ''
-    }
+    },
+    menuClass: String
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
@@ -61,6 +62,7 @@ const dropdownRef = ref(null)
 const dropUp = ref(false)
 const liquid = ref(false)
 const highlightedIndex = ref(0)
+const keyboardEnabled = computed(() => props.apple || Boolean(props.label))
 
 // 打开时计算浮层位置（基于触发器在视口中的位置）
 const updateDropdownPosition = () => {
@@ -141,7 +143,7 @@ const selectOption = (opt) => {
 }
 
 const onTriggerKeydown = (event) => {
-    if (!props.apple || props.disabled) return
+    if (!keyboardEnabled.value || props.disabled) return
     if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) {
         event.preventDefault()
         if (!open.value) { toggleOpen(); return }
@@ -202,7 +204,7 @@ onUnmounted(() => {
         ref="rootRef"
         :style="width ? { width: typeof width === 'number' ? width + 'px' : width } : null"
     >
-        <div class="cs-trigger" :tabindex="apple ? (disabled ? -1 : 0) : undefined" :role="apple ? 'combobox' : undefined" :aria-label="apple ? label : undefined" :aria-expanded="apple ? open : undefined" :aria-haspopup="apple ? 'listbox' : undefined" :aria-disabled="apple ? disabled : undefined" @keydown="onTriggerKeydown" @click="toggleOpen">
+        <div class="cs-trigger" :tabindex="keyboardEnabled ? (disabled ? -1 : 0) : undefined" :role="keyboardEnabled ? 'combobox' : undefined" :aria-label="label || undefined" :aria-expanded="keyboardEnabled ? open : undefined" :aria-haspopup="keyboardEnabled ? 'listbox' : undefined" :aria-disabled="keyboardEnabled ? disabled : undefined" @keydown="onTriggerKeydown" @click="toggleOpen">
             <span class="cs-prefix"><slot name="trigger-prefix" /></span>
             <span class="cs-label" :class="{ placeholder: !normalizedOptions.find(o => o.value === modelValue) }">
                 {{ currentLabel }}
@@ -213,7 +215,7 @@ onUnmounted(() => {
         <Teleport to="body">
             <!-- 常驻浮层容器：v-show 显隐，打开时同步定位不卡。
                  选项列表仅在 open 时渲染（v-if），关闭即销毁 —— 避免大选项列表永久挂在 DOM 里撑内存 -->
-            <div v-show="open" class="cs-dropdown cs-dropdown-fixed" :class="{ compact, 'drop-up': dropUp, 'apple-select-menu': apple, 'detail-liquid-menu': liquid }" :role="apple ? 'listbox' : undefined" :aria-label="apple ? label : undefined" ref="dropdownRef" :style="dropdownStyle" @click.stop>
+            <div v-show="open" class="cs-dropdown cs-dropdown-fixed" :class="[menuClass, { compact, 'drop-up': dropUp, 'apple-select-menu': apple, 'detail-liquid-menu': liquid }]" :role="keyboardEnabled ? 'listbox' : undefined" :aria-label="label || undefined" ref="dropdownRef" :style="dropdownStyle" @click.stop>
                 <template v-if="open">
                     <template v-for="(opt, gi) in normalizedOptions" :key="opt.group ? 'g' + gi : opt.value">
                         <!-- 分组 -->
@@ -234,11 +236,12 @@ onUnmounted(() => {
                             v-else-if="opt.value !== undefined"
                             :key="opt.value"
                             class="cs-option"
-                            :class="{ active: opt.value === modelValue, highlighted: apple && flatOptions[highlightedIndex]?.value === opt.value }"
-                            :role="apple ? 'option' : undefined"
-                            :aria-selected="apple ? opt.value === modelValue : undefined"
+                                :class="{ active: opt.value === modelValue, highlighted: keyboardEnabled && flatOptions[highlightedIndex]?.value === opt.value }"
+                                :role="keyboardEnabled ? 'option' : undefined"
+                                :aria-selected="keyboardEnabled ? opt.value === modelValue : undefined"
                             @click="selectOption(opt)"
                         >
+                            <slot name="option-prefix" :option="opt" />
                             {{ opt.label }}
                             <Check v-if="apple && opt.value === modelValue" :size="14" />
                         </div>

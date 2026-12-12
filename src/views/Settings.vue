@@ -160,7 +160,9 @@ import {
     X,
     Download,
     FolderOpen,
-    Globe
+    Globe,
+    Sun,
+    Moon
 } from 'lucide-vue-next'
 import { downloadCheckDir, downloadPickDir, downloadGetDir, downloadSaveDir, getMusicNaming, saveMusicNaming } from '../api'
 // 支持平台图标（解析功能展示）
@@ -650,6 +652,22 @@ onUnmounted(() => {
       <section class="settings-card display-card">
         <div class="card-head"><div class="card-title"><Sparkles :size="16" /><span>显示与流畅度</span></div></div>
         <p class="display-intro">先选适合电脑的视觉方案，再按自己的习惯微调。两种方案都保留页面过渡和逐字歌词。</p>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label">全局配色</div>
+            <div class="setting-desc">切换音乐首页、播放器和各个专区的暖灰浅色或柔和炭灰深色界面</div>
+          </div>
+          <div class="color-scheme-options" role="group" aria-label="全局配色">
+            <button type="button" :aria-pressed="settingsStore.colorScheme === 'light'"
+              :class="{ selected: settingsStore.colorScheme === 'light' }" @click="settingsStore.setColorScheme('light')">
+              <Sun :size="15" />白色
+            </button>
+            <button type="button" :aria-pressed="settingsStore.colorScheme === 'dark'"
+              :class="{ selected: settingsStore.colorScheme === 'dark' }" @click="settingsStore.setColorScheme('dark')">
+              <Moon :size="15" />黑色
+            </button>
+          </div>
+        </div>
         <div class="visual-presets">
           <button type="button" :class="{ selected: settingsStore.lightVisuals && settingsStore.interfaceMotion === 'on' }" @click="applyVisualPreset(true)">
             <span class="preset-heading">轻盈流畅 <small>核显推荐</small></span>
@@ -1754,6 +1772,17 @@ onUnmounted(() => {
 <style scoped>
 .display-intro { padding: 0 20px; color: var(--text-secondary); font-size: 12px; line-height: 1.8; }
 .visual-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 20px; }
+.color-scheme-options { display: flex; gap: 5px; padding: 4px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--hover-bg); }
+.color-scheme-options button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 73px; min-height: 34px;
+    border: 1px solid transparent; border-radius: 6px; padding: 0 10px;
+    color: var(--text-secondary); background: transparent; font: inherit; font-size: 12px; cursor: pointer;
+    transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+}
+.color-scheme-options button.selected {
+    color: var(--text-main); background: var(--bg-main); border-color: var(--border-color);
+    box-shadow: 0 1px 3px #00000013;
+}
 .visual-presets button { border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-main); padding: 16px; cursor: pointer; color: var(--text-secondary); text-align: left; font-family: inherit; transition: border-color .18s, background-color .18s; }
 .visual-presets button.selected { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 4%, var(--bg-main)); }
 .visual-presets button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }

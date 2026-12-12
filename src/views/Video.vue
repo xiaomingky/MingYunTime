@@ -135,15 +135,17 @@ onMounted(() => {
 
     <!-- 分类标签（非搜索模式显示） -->
     <div v-if="!searchMode" class="header-tabs">
-        <span
+        <button
+            type="button"
             v-for="area in areas"
             :key="area"
             class="tab"
+            :aria-pressed="activeArea === area"
             :class="{ active: activeArea === area }"
             @click="activeArea = area"
         >
             {{ area === '全部' ? '全部MV' : area }}
-        </span>
+        </button>
     </div>
 
     <!-- 搜索结果 -->

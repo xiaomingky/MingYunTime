@@ -6,6 +6,7 @@ import { QishuiClient } from '../electron/qishui-client.js'
 
 let checks = 0
 const check = (value, label) => { assert.ok(value, label); checks++ }
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
 const raw = { id: '7079108541549643812', name: '小半', artists: [{ name: '陈粒' }], album: { name: '小梦大半' }, duration: 100000 }
 let mode = 'group', captured, pending
 const client = new QishuiClient({ request: async () => { throw Error('Unexpected unsigned request') }, pcRequest: async spec => {
@@ -55,6 +56,22 @@ const flow = new QishuiClient({ identity, now: () => now, save: value => { saved
         return { status: qrMode === 'limited' ? 429 : 200, data: { message: 'success', data }, headers: qrMode === '3' ? { 'set-cookie': ['sessionid_ss=test-session;'] } : {} }
     } })
 const qr = await flow.qrCreate()
+const concurrentQrResponse = deferred()
+let concurrentQrCalls = 0
+const concurrentQrClient = new QishuiClient({ identity, now: () => now,
+    request: async () => { throw Error('Unexpected unsigned QR request') },
+    passportClose: () => {}, passportRequest: async (_id, spec) => {
+        if (spec.url.includes('get_qrcode')) { concurrentQrCalls++; return concurrentQrResponse.promise }
+        return { status: 200, data: { message: 'success', data: { status: 'new', error_code: 0 } } }
+    } })
+const concurrentQrFirst = concurrentQrClient.qrCreate()
+await Promise.resolve()
+const concurrentQrSecond = concurrentQrClient.qrCreate()
+check(concurrentQrCalls === 1, 'concurrent backend callers share one in-flight QR grant request')
+concurrentQrResponse.resolve({ data: { message: 'success', data: { token: 'shared-token', qrcode_index_url: scanURL, expire_time: 180 } }, headers: {} })
+const [concurrentQrA, concurrentQrB] = await Promise.all([concurrentQrFirst, concurrentQrSecond])
+check(concurrentQrA.loginId === concurrentQrB.loginId && concurrentQrA.image === concurrentQrB.image, 'concurrent callers receive the same usable QR grant')
+concurrentQrClient.qrCancel(concurrentQrA.loginId)
 const officialScan = new URL('https://bff-pc.qishui.com/light/invoke/scan_login')
 officialScan.searchParams.set('token', 'secret-token')
 officialScan.searchParams.set('os', process.platform === 'darwin' ? 'Mac' : 'Windows')
@@ -76,7 +93,7 @@ await assert.rejects(flow.qrCheck(qr.loginId), error => error.code === 'qr_rejec
 check(!saved && flow.logins.has(qr.loginId), 'rejected QR polling cannot claim confirmation or save a session')
 now += 5100; qrMode = 'limited'
 const limited = await flow.qrCheck(qr.loginId)
-check(limited.status === 'rate_limited' && limited.retryAt === now + 8000, 'HTTP 429 pauses QR polling with a short progressive backoff')
+check(limited.status === 'rate_limited' && limited.retryAt === now + 60000, 'HTTP 429 pauses QR polling for a minute when Passport omits Retry-After')
 const beforeReuse = passportCalls.length
 const reused = await flow.qrCreate()
 check(reused.reused === true && reused.loginId === qr.loginId && reused.image === qr.image && passportCalls.length === beforeReuse, 'refresh during cooldown reuses the still-valid QR instead of requesting another Passport grant')
@@ -134,7 +151,14 @@ function uiHarness(handler) {
     const tick = async () => { check(timers.size === 1, 'only one next poll is scheduled'); const [id, callback] = timers.entries().next().value; timers.delete(id); await callback() }
     return { ...controller, calls, accepted, timers, props, model, messages, emitted, tick }
 }
-const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
+const qrCreation = deferred()
+const creating = uiHarness(async name => name === 'qr-create' ? qrCreation.promise : {})
+const firstCreation = creating.startSodaLogin()
+await creating.startSodaLogin()
+check(creating.calls.filter(call => call.name === 'qr-create').length === 1, 'duplicate UI triggers only create one QR grant while a request is pending')
+qrCreation.resolve({ loginId: 'creation-flow', image: 'qr' })
+await firstCreation
+creating.stopSodaLogin()
 let statusIndex = 0
 const ui = uiHarness(async name => name === 'qr-create' ? { loginId: 'same-flow', image: 'same-qr' } : name === 'qr-check' ? [
     { status: 'verification_required', message: '请完成安全验证' }, { status: 'scanned' }, { status: 'confirmed', profile: { userId: 'verified' } }
@@ -161,6 +185,15 @@ inFlight.resolve({ status: 'verification_required' }); await polling
 check(serial.timers.size === 1 && serial.model.sodaMessage.value.includes('完成汽水安全验证'), 'pending request schedules one follow-up only after the response')
 serial.stopSodaLogin()
 check(serial.timers.size === 0 && serial.calls.some(call => call.name === 'qr-cancel' && call.args.loginId === 'serial-flow'), 'closing during security wait cancels the timer and original flow')
+const manualPoll = deferred()
+const manual = uiHarness(async name => name === 'qr-create' ? { loginId: 'manual-flow', image: 'qr' } : name === 'qr-check' ? manualPoll.promise : {})
+await manual.startSodaLogin()
+const manualRequest = manual.checkSodaLogin()
+manual.checkSodaLogin()
+check(manual.timers.size === 0 && manual.calls.filter(call => call.name === 'qr-check').length === 1 && manual.model.sodaCanCheck.value === false, 'manual status checks cancel the pending timer and disable repeated clicks while a request is active')
+manualPoll.resolve({ status: 'scanned' }); await manualRequest
+check(manual.timers.size === 1 && manual.model.sodaCanCheck.value === true, 'the manual status check resumes one scheduled poll after its response')
+manual.stopSodaLogin()
 const latePoll = deferred()
 const closing = uiHarness(async name => name === 'qr-create' ? { loginId: 'closing-flow', image: 'qr' } : name === 'qr-check' ? latePoll.promise : {})
 await closing.startSodaLogin()

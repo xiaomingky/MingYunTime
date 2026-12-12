@@ -8,11 +8,15 @@ import { usePlayerStore } from '../../store/player'
 import { useQishuiUserStore } from '../../store/qishui-user'
 import { useMessageStore } from '../../store/message'
 import SongActionsMenu from '../../components/SongActionsMenu.vue'
+import DiscoveryFeature from '../../components/DiscoveryFeature.vue'
+import DiscoveryPlaylistShelf from '../../components/DiscoveryPlaylistShelf.vue'
+import { useDiscoveryPlayback } from '../../composables/useDiscoveryPlayback'
 import QishuiCover from '../../components/QishuiCover.vue'
 import QishuiComment from '../../components/QishuiComment.vue'
 import QishuiPlaylistPicker from '../../components/QishuiPlaylistPicker.vue'
 import { canManageQishuiPlaylist } from '../../utils/qishui-playlists'
 const route = useRoute(), router = useRouter(), player = usePlayerStore(), user = useQishuiUserStore(), messages = useMessageStore()
+const { pendingPlaylist, play: playFeatured } = useDiscoveryPlayback(async ({ id }) => (await qishuiInvoke('playlist', { id: String(id) })).songs)
 const loading = ref(false), error = ref(''), playlists = ref([]), songs = ref([]), entities = ref([]), detail = ref(null)
 const playlistQuery = ref('')
 const playlistFilter = ref('')
@@ -148,11 +152,14 @@ onBeforeUnmount(() => revision++)
 </script>
 
 <template>
-    <div class="qishui-page">
-        <header class="qishui-hero">
+    <div class="qishui-page" :class="{ 'discovery-page qishui-discovery': mode === 'discover' }">
+        <header v-if="mode === 'discover'" class="discovery-heading">
+            <h1>发现音乐</h1>
+            <button type="button" class="discovery-refresh" :disabled="loading" aria-label="刷新发现音乐" title="刷新" @click="load()"><RefreshCw :size="17" :class="{ 'discovery-spinning': loading }" /></button>
+        </header>
+        <header v-else class="qishui-hero">
             <div><div class="qishui-eyebrow">汽水音乐 / SODA MUSIC</div><h1>{{ pageTitle }}</h1>
-                <p v-if="mode === 'discover'">从一张歌单出发，找到此刻的心情。</p>
-                <p v-else-if="mode === 'search'">歌曲、歌手、专辑和歌单，找到你想听的音乐。</p>
+                <p v-if="mode === 'search'">歌曲、歌手、专辑和歌单，找到你想听的音乐。</p>
                 <p v-else-if="detail">{{ detail.creator || detail.description }}<template v-if="total"> · {{ total }} 首歌曲</template></p>
                 <p v-else>你的歌单、收藏和喜欢的音乐。</p>
             </div>
@@ -183,7 +190,11 @@ onBeforeUnmount(() => revision++)
         <nav v-if="mode === 'artist'" class="soda-tabs" aria-label="歌手作品"><button :aria-pressed="artistTab === 'tracks'" @click="changeTab('tracks','tab')">歌曲</button><button :aria-pressed="artistTab === 'albums'" @click="changeTab('albums','tab')">专辑</button></nav>
         <div v-if="error" class="soda-error" role="alert">{{ error }}<button class="soda-button secondary" :disabled="loading" @click="load()">重试</button></div>
         <div v-if="loading && !playlists.length && !songs.length && !entities.length" class="soda-empty">正在连接汽水音乐…</div>
-        <div v-if="playlists.length || entities.length" class="soda-grid">
+        <DiscoveryFeature v-if="mode === 'discover' && playlists.length" :playlists="playlists" source="汽水音乐" :pending-playlist="pendingPlaylist"
+            @open="router.push('/qishui/playlist/' + $event.id)" @play-playlist="playFeatured" />
+        <DiscoveryPlaylistShelf v-if="mode === 'discover' && playlists.length" :playlists="playlists" :pending-playlist="pendingPlaylist"
+            @open="router.push('/qishui/playlist/' + $event.id)" @play="playFeatured" />
+        <div v-else-if="playlists.length || entities.length" class="soda-grid">
             <article v-for="p in playlists.length ? playlists : entities" :key="p.id" class="soda-card"><button class="soda-card-open" @click="playlists.length ? router.push(`/qishui/playlist/${p.id}`) : openEntity(p)">
                 <div class="soda-cover" :class="{ 'soda-artist-cover': !playlists.length && ['artist','user'].includes(entityType) }"><QishuiCover :src="p.coverImgUrl" :alt="p.name" /><Play :size="25" class="soda-cover-play" /></div>
                 <strong>{{ p.name }}</strong><span>{{ p.creator || (entityType === 'artist' ? '歌手' : entityType === 'user' ? '汽水用户' : '汽水音乐') }}<template v-if="p.songCount"> · {{ p.songCount }}首</template></span>
@@ -211,6 +222,9 @@ onBeforeUnmount(() => revision++)
 </template>
 
 <style scoped>
+.qishui-page.qishui-discovery { padding: var(--discovery-padding); background: var(--discovery-bg); color: var(--discovery-text); container-type: inline-size; }
+.qishui-discovery .soda-note { margin-bottom: 16px; }
+
 .soda-card-open{display:flex;flex-direction:column;gap:8px;width:100%;border:0;background:none;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit}.soda-card-open .soda-cover{width:100%}.soda-card-open strong{font-size:14px}.soda-card-open>span{font-size:12px;color:var(--text-secondary)}.soda-card-tools{display:flex;gap:8px;margin-top:12px}.soda-card-tools button{border:1px solid var(--border-color);border-radius:8px;padding:6px 12px;color:var(--text-main);background:var(--hover-bg);cursor:pointer}.soda-card-tools button:hover{color:var(--primary-color)}
 .soda-user-stats{font-size:13px;color:var(--text-secondary);align-self:center}.soda-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 20px}.soda-tabs button,.soda-track-tool{border:0;border-radius:8px;background:var(--hover-bg);color:var(--text-secondary);padding:9px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.soda-tabs button[aria-pressed=true]{background:var(--primary-color);color:white}.soda-track-tool{padding:6px;background:transparent;color:var(--primary-color);font-size:11px;white-space:nowrap}.soda-track-tool:disabled{opacity:.4;cursor:default}.soda-track-name small button{border:0;padding:0;background:transparent;color:inherit;cursor:pointer;font:inherit}.soda-track-name small button:hover{color:var(--primary-color);text-decoration:underline}.soda-artist-cover{border-radius:50%}.soda-edit-form{display:grid;gap:12px;max-width:580px;background:var(--hover-bg);padding:20px;border-radius:14px;margin:20px 0}.soda-edit-form input:not([type=checkbox]),.soda-edit-form textarea{padding:12px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font:inherit}.soda-edit-form label{font-size:13px}.soda-edit-form h3{font-size:17px;margin:0 0 3px}
 

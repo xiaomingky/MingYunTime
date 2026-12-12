@@ -161,6 +161,22 @@ export class NeteaseClient {
         case '/top/playlist': { const data = await this.data('/api/playlist/list', { cat: String(params.cat || '全部'), order: params.order === 'new' ? 'new' : 'hot', offset: offset(), limit: limit(20), total: true }, cookie); array(data.playlists, '歌单'); return data }
         case '/top/artists': { const data = await this.data('/api/artist/top', { offset: offset(), limit: limit(), total: true }, cookie); array(data.artists, '歌手'); return data }
         case '/top/song': { const data = await this.data('/api/v1/discovery/new/songs', { areaId: number(params.type, 0, 0, 100), total: true }, cookie); return { ...data, data: array(data.data, '新歌').map(neteaseTrack).filter(Boolean) } }
+        case '/djradio/hot': {
+            const data = await this.data('/api/djradio/hot', { cateId: number(params.cateId, 3, 1, 10000), limit: limit(30), offset: offset() }, cookie)
+            array(data.djRadios, '电台')
+            return data
+        }
+        case '/dj/catelist': {
+            const data = await this.data('/api/djradio/category/get', {}, cookie)
+            array(data.categories, '电台分类')
+            return data
+        }
+        case '/dj/program/byradio': {
+            const data = await this.data('/api/dj/program/byradio', { radioId: id(params.rid), limit: limit(30), offset: offset(), asc: String(params.asc) === 'true' }, cookie)
+            array(data.programs, '电台节目')
+            data.programs = data.programs.map(program => ({ ...program, mainSong: neteaseTrack(program.mainSong) }))
+            return data
+        }
         case '/user/detail': return this.data('/api/v1/user/detail/' + id(params.uid), {}, cookie)
         case '/user/playlist': { const data = await this.data('/api/user/playlist', { uid: id(params.uid), offset: offset(), limit: limit(100,1000), includeVideo: true }, cookie); array(data.playlist, '用户歌单'); return data }
         case '/user/account': return this.data('/api/nuser/account/get', {}, cookie)

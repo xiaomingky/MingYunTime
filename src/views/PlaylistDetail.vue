@@ -314,12 +314,14 @@ const handleCoverChange = async (e) => {
         </div>
 
         <div class="track-list-container">
-            <div class="tabs">
-                <span class="tab" :class="{ active: activeTab === 'tracks' }" @click="activeTab = 'tracks'">歌曲列表</span>
-                <span class="tab" :class="{ active: activeTab === 'comments' }" @click="activeTab = 'comments'">
-                    评论({{ playlist.commentCount || playlistCommentsCount }})
-                </span>
-                <span class="tab">收藏者</span>
+            <div class="tabs playlist-section-tabs" role="tablist" aria-label="歌单内容">
+                <button type="button" role="tab" class="tab" :aria-selected="activeTab === 'tracks'" :class="{ active: activeTab === 'tracks' }" @click="activeTab = 'tracks'">
+                    歌曲列表 <span class="tab-count">{{ playlist.trackCount || tracks.length }}</span>
+                </button>
+                <button type="button" role="tab" class="tab" :aria-selected="activeTab === 'comments'" :class="{ active: activeTab === 'comments' }" @click="activeTab = 'comments'">
+                    评论 <span class="tab-count">{{ playlist.commentCount || playlistCommentsCount }}</span>
+                </button>
+                <span class="tab is-unavailable" aria-disabled="true" title="当前平台暂未提供收藏者数据">收藏者</span>
             </div>
             
             <table v-show="activeTab === 'tracks'" class="track-table">
@@ -334,7 +336,7 @@ const handleCoverChange = async (e) => {
                 </tr>
                 </thead>
                 <tbody>
-                <tr v-for="(track, index) in tracks" :key="track.id" @click="playerStore.handleSongClick(track, tracks, $event)" class="track-row">
+                <tr v-for="(track, index) in tracks" :key="track.id" @click="playerStore.handleSongClick(track, tracks, $event)" class="track-row" :class="{ active: String(playerStore.currentSong.id) === String(track.id) }">
                     <td class="index-cell">{{ index + 1 < 10 ? '0' + (index + 1) : index + 1 }}</td>
                     <td class="operation-cell">
                         <span v-if="selectMode" class="track-check" @click.stop="toggleSelect(track)">

@@ -107,7 +107,7 @@ app.whenReady().then(async () => {
     console.log('Video volume check: renderer loaded')
     await waitFor('window.harness?.art?.video?.readyState >= 2', 'player loaded')
     assert.ok(await js("!harness.art.controls.gainBoost && !harness.art.controls.videoEnhance"), 'secondary enhancement actions do not crowd the control row')
-    assert.ok(await js("!!harness.art.setting.find('gainBoostSettings') && !!harness.art.setting.find('videoEnhancementSettings')"), 'volume and picture enhancement are available from the settings menu')
+    assert.ok(await js("!!harness.art.setting.find('gainBoostSettings') && !!harness.art.setting.find('videoEnhancementSettings') && !harness.art.setting.find('videoEnhancementSettings').selector"), 'picture enhancement opens its complete panel directly from the settings menu')
     const progressMetrics = await js(`(() => {
         const track = document.querySelector('.art-progress .art-control-progress');
         const inner = track.querySelector('.art-control-progress-inner');

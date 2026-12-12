@@ -327,7 +327,15 @@ function createWindow() {
                 callback({ requestHeaders: details.requestHeaders })
                 return
             }
-            if (/bilivideo\.(com|cn)|hdslb\.com|mcdn|mountaintoys\.cn/i.test(u)) {
+            if (/cdn\.wmpvp\.com|highlights\.wmpvp\.com/i.test(u)) {
+                // 完美世界电竞 CDN 有防盗链，图片请求必须带 data.wanmei.com Referer，否则 403
+                details.requestHeaders['Referer'] = 'https://data.wanmei.com/'
+                details.requestHeaders['User-Agent'] = PARSE_UA
+            } else if (/img-cdn\.hltv\.org/i.test(u)) {
+                // 完美赛事部分选手头像使用 HLTV CDN，同样要求 Referer
+                details.requestHeaders['Referer'] = 'https://www.hltv.org/'
+                details.requestHeaders['User-Agent'] = PARSE_UA
+            } else if (/bilivideo\.(com|cn)|hdslb\.com|mcdn|mountaintoys\.cn/i.test(u)) {
                 details.requestHeaders['Referer'] = 'https://www.bilibili.com/'
                 // mcdn/edge.mountaintoys.cn 与 bilivideo 一样需要浏览器 UA，否则 403
                 if (/bilivideo\.(com|cn)|edge\.mountaintoys\.cn|mcdn/i.test(u)) {
@@ -1107,6 +1115,39 @@ const PARSE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (
 
 // ===== B站直播解析 =====
 // 输入直播间地址（live.bilibili.com/xxx），调用官方 API 获取直播流（flv/hls）
+
+// 完美赛事直播房间 → 可播放直链（虎牙 / 斗鱼 / B站）
+ipcMain.handle('esports:live-stream', async (_event, { url } = {}) => {
+    const target = String(url || '').trim()
+    if (!/^https:\/\/(?:(?:www\.)?(?:huya|douyu)\.com\/[A-Za-z0-9_]+|live\.bilibili\.com\/\d+)/i.test(target)) {
+        return { success: false, message: '暂不支持该直播平台' }
+    }
+    const streams = []
+    const addStream = (streamUrl, type, name) => {
+        if (!/^https?:\/\//i.test(streamUrl || '')) return
+        if (streams.some(item => item.url === streamUrl)) return
+        streams.push({ url: streamUrl, type, name: name || '直播' })
+    }
+    let timer
+    try {
+        const task = (async () => {
+            if (/huya\.com/i.test(target)) await parseHuya(target, addStream)
+            else if (/douyu\.com/i.test(target)) await parseDouyu(target, addStream)
+            else await parseBilibiliLive(target, addStream)
+        })()
+        await Promise.race([
+            task,
+            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('直播流解析超时，请换一个直播间')), 20000) })
+        ])
+        if (!streams.length) return { success: false, message: '该直播间暂时无法解析（可能未开播）' }
+        return { success: true, data: streams }
+    } catch (error) {
+        return { success: false, message: error.message || '直播流解析失败' }
+    } finally {
+        clearTimeout(timer)
+    }
+})
+
 async function parseBilibiliLive(target, addStream) {
     let roomId = ''
     // 提取房间号：live.bilibili.com/1883358196 或带参数

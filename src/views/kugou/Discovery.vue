@@ -4,17 +4,28 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayerStore } from '../../store/player'
 import { useMessageStore } from '../../store/message'
-import { ChevronLeft, ChevronRight, Play } from 'lucide-vue-next'
+import { Play, RefreshCw } from 'lucide-vue-next'
+import DiscoveryFeature from '../../components/DiscoveryFeature.vue'
+import DiscoveryPlaylistShelf from '../../components/DiscoveryPlaylistShelf.vue'
+import { useDiscoveryPlayback } from '../../composables/useDiscoveryPlayback'
 import SongActionsMenu from '../../components/SongActionsMenu.vue'
 import {
     kugouAlbumNew, kugouPlaylist,
-    kugouBanner, kugouNewSong,
-    normalizeKugouAlbum, normalizeKugouPlaylist, normalizeKugouSong, toKugouTrack
+    kugouBanner, kugouNewSong, kugouPlaylistSongs, kugouPlaylistSongsNew,
+    normalizeKugouAlbum, normalizeKugouPlaylist, normalizeKugouSong, parseKugouPlaylistFull, toKugouTrack
 } from '../../api/kugou'
 
 const router = useRouter()
 const playerStore = usePlayerStore()
 const messageStore = useMessageStore()
+const { pendingPlaylist, play: playFeatured } = useDiscoveryPlayback(async (playlist) => {
+    const globalId = String(playlist.id).startsWith('special:') ? playlist.id : playlist.global_collection_id || playlist.id
+    const first = await kugouPlaylistSongs(globalId, 1, 100).catch(() => null)
+    const firstTracks = parseKugouPlaylistFull(first).songs
+    if (firstTracks.length) return firstTracks.map(toKugouTrack).filter(Boolean)
+    const second = await kugouPlaylistSongsNew(playlist.listid || playlist.id, 1, 100)
+    return parseKugouPlaylistFull(second).songs.map(toKugouTrack).filter(Boolean)
+})
 
 const loading = ref(false)
 const banners = ref([])
@@ -23,21 +34,6 @@ const newDisks = ref([])
 const recommendPlaylists = ref([])
 const error = ref('')
 let revision = 0
-
-// ===== Banner 轮播 =====
-const currentBanner = ref(0)
-let bannerTimer = null
-const startBannerAuto = () => {
-    stopBannerAuto()
-    if (banners.value.length > 1) {
-        bannerTimer = setInterval(() => {
-            currentBanner.value = (currentBanner.value + 1) % banners.value.length
-        }, 5000)
-    }
-}
-const stopBannerAuto = () => { clearInterval(bannerTimer); bannerTimer = null }
-const prevBanner = () => { currentBanner.value = (currentBanner.value - 1 + banners.value.length) % banners.value.length }
-const nextBanner = () => { currentBanner.value = (currentBanner.value + 1) % banners.value.length }
 
 // 封面加载失败时隐藏 img,显示占位背景
 const onImgError = (e) => {
@@ -49,7 +45,6 @@ const fetchAll = async () => {
     const requestRevision = ++revision
     loading.value = true
     error.value = ''
-    stopBannerAuto()
     try {
         const [bannerRes, songRes, disksRes, hotRes] = await Promise.allSettled([
             kugouBanner(),
@@ -73,7 +68,6 @@ const fetchAll = async () => {
                     url: b.url,
                     title: b.title || ''
                 }))
-            if (banners.value.length) startBannerAuto()
         }
         // 新歌速递：/top/song 实测返回 { status:1, data: [ {hash, songname, author_name, authors[], album_audio_id, album_sizable_cover, timelength, ...}, ... ] }
         if (songRes.status === 'fulfilled') {
@@ -112,61 +106,22 @@ const playNewSong = (song, event = null) => {
     playerStore.handleSongClick(track, list, event)
 }
 
-const formatPlayCount = (n) => {
-    if (!n) return ''
-    if (n >= 100000000) return (n / 100000000).toFixed(1) + '亿'
-    if (n >= 10000) return (n / 10000).toFixed(1) + '万'
-    return String(n)
-}
-
 onMounted(fetchAll)
-onUnmounted(() => { revision++; stopBannerAuto() })
+onUnmounted(() => { revision++ })
 </script>
 
 <template>
-    <div class="kugou-page" v-loading="loading">
-        <div v-if="error" class="kugou-empty" role="alert">{{ error }} <button class="kugou-loadmore-btn" :disabled="loading" @click="fetchAll">重新加载</button></div>
-        <!-- Banner 轮播 -->
-        <section v-if="banners.length" class="kugou-banner-section">
-            <div class="kugou-banner-container" @mouseenter="stopBannerAuto" @mouseleave="startBannerAuto">
-                <Transition name="banner-fade" mode="out-in">
-                    <img
-                        :key="currentBanner"
-                        :src="banners[currentBanner].imageUrl"
-                        :alt="banners[currentBanner].title"
-                        class="kugou-banner-img"
-                        @click="banners[currentBanner].url.startsWith('/kugou/') && router.push(banners[currentBanner].url)"
-                    />
-                </Transition>
-                <div v-if="banners.length > 1" class="kugou-banner-arrows">
-                    <div class="kugou-banner-arrow left" @click="prevBanner"><ChevronLeft :size="22" /></div>
-                    <div class="kugou-banner-arrow right" @click="nextBanner"><ChevronRight :size="22" /></div>
-                </div>
-                <div v-if="banners.length > 1" class="kugou-banner-dots">
-                    <span
-                        v-for="(b, i) in banners"
-                        :key="i"
-                        class="kugou-banner-dot"
-                        :class="{ active: i === currentBanner }"
-                        @click="currentBanner = i"
-                    ></span>
-                </div>
-            </div>
-        </section>
-
-        <!-- 推荐歌单 -->
-        <section v-if="recommendPlaylists.length" class="kugou-section">
-            <h2 class="kugou-section-title">推荐歌单</h2>
-            <div class="kugou-card-grid">
-                <div v-for="p in recommendPlaylists" :key="p.id" class="kugou-card" @click="goToPlaylist(p.id)">
-                    <div class="kugou-card-img-wrap">
-                        <img :src="p.coverImgUrl" :alt="p.name" class="kugou-card-img" loading="lazy" @error="onImgError" />
-                    </div>
-                    <div class="kugou-card-name" :title="p.name">{{ p.name }}</div>
-                    <div class="kugou-card-meta" v-if="p.playCount">播放 {{ formatPlayCount(p.playCount) }}</div>
-                </div>
-            </div>
-        </section>
+    <div class="kugou-page discovery-page" :aria-busy="loading">
+        <header class="discovery-heading">
+            <h1>发现音乐</h1>
+            <button type="button" class="discovery-refresh" :disabled="loading" aria-label="刷新发现音乐" title="刷新" @click="fetchAll"><RefreshCw :size="17" :class="{ 'discovery-spinning': loading }" /></button>
+        </header>
+        <DiscoveryFeature v-if="recommendPlaylists.length" :playlists="recommendPlaylists" source="酷狗概念版" :pending-playlist="pendingPlaylist"
+            @open="goToPlaylist($event.id)" @play-playlist="playFeatured" />
+        <div v-if="loading && !recommendPlaylists.length" class="discovery-status" role="status">正在加载音乐…</div>
+        <div v-if="error" class="discovery-status" role="status">{{ error }} <button type="button" :disabled="loading" @click="fetchAll">重试</button></div>
+        <DiscoveryPlaylistShelf :playlists="recommendPlaylists" :pending-playlist="pendingPlaylist" can-browse
+            @open="goToPlaylist($event.id)" @play="playFeatured" @browse="router.push('/kugou/categories')" />
 
         <!-- 新歌速递 -->
         <section v-if="newSongs.length" class="kugou-section">
@@ -211,6 +166,17 @@ onUnmounted(() => { revision++; stopBannerAuto() })
             </div>
         </section>
 
+        <section v-if="banners.length" class="kugou-section">
+            <h2 class="kugou-section-title">音乐资讯</h2>
+            <div class="kugou-promotions">
+                <template v-for="banner in banners" :key="banner.imageUrl">
+                    <button v-if="banner.url.startsWith('/kugou/')" type="button" @click="router.push(banner.url)">
+                        <img :src="banner.imageUrl" :alt="banner.title || '酷狗音乐资讯'" loading="lazy" />
+                    </button>
+                    <img v-else :src="banner.imageUrl" :alt="banner.title || '酷狗音乐资讯'" loading="lazy" />
+                </template>
+            </div>
+        </section>
         <div v-if="!loading && !recommendPlaylists.length && !newDisks.length && !newSongs.length && !banners.length" class="kugou-empty">
             酷狗概念版数据加载失败，请稍后重试
         </div>
@@ -219,91 +185,16 @@ onUnmounted(() => { revision++; stopBannerAuto() })
 
 <style scoped>
 .kugou-page {
-    padding: 20px 28px;
+    padding: var(--discovery-padding);
+    container-type: inline-size;
     overflow-y: auto;
     height: 100%;
 }
 
 /* ===== Banner ===== */
-.kugou-banner-section {
-    margin-bottom: 32px;
-}
-.kugou-banner-container {
-    position: relative;
-    width: 100%;
-    height: 180px;
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--hover-bg);
-}
-.kugou-banner-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-.kugou-banner-arrows {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 8px;
-    pointer-events: none;
-}
-/* 漂浮圆形箭头:默认隐藏,鼠标靠近 banner 时才显现 */
-.kugou-banner-arrow {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.35);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    pointer-events: auto;
-    opacity: 0;
-    transition: opacity 0.25s, background 0.18s;
-}
-.kugou-banner-container:hover .kugou-banner-arrow {
-    opacity: 1;
-}
-.kugou-banner-arrow:hover {
-    background: rgba(0, 0, 0, 0.6);
-}
-.kugou-banner-dots {
-    position: absolute;
-    bottom: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    gap: 6px;
-}
-.kugou-banner-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.4);
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.kugou-banner-dot.active {
-    background: white;
-    width: 20px;
-    border-radius: 4px;
-}
-.banner-fade-enter-active, .banner-fade-leave-active {
-    transition: opacity 0.4s ease;
-}
-.banner-fade-enter-from, .banner-fade-leave-to {
-    opacity: 0;
-}
-
-/* ===== Section ===== */
+.kugou-promotions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px,35%); gap: 12px; overflow-x: auto; }
+.kugou-promotions button { border: 0; background: none; cursor: pointer; }
+.kugou-promotions img { display: block; width: 100%; border-radius: 8px; }
 .kugou-section {
     margin-bottom: 36px;
 }
@@ -440,7 +331,7 @@ onUnmounted(() => { revision++; stopBannerAuto() })
 }
 .kugou-card-img-wrap {
     width: 100%;
-    aspect-ratio: 1;
+    aspect-ratio: 1.29;
     border-radius: 8px;
     overflow: hidden;
     background: var(--hover-bg);

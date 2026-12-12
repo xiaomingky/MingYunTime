@@ -30,6 +30,9 @@ import {
   Square,
   X,
   Music,
+  Music2,
+  PawPrint,
+  AudioLines,
   Tv,
   Heart,
   Download,
@@ -62,7 +65,10 @@ import {
   Gamepad2,
   GripVertical,
   ListPlus,
-  User
+  User,
+  Compass,
+  Ellipsis,
+  LoaderCircle
 } from 'lucide-vue-next'
 import SearchSuggest from './components/SearchSuggest.vue'
 import SearchInput from './components/SearchInput.vue'
@@ -81,6 +87,7 @@ import {
     kugouYouthUnionVip
 } from './api/kugou'
 import CustomSelect from './components/CustomSelect.vue'
+import PlatformMusicIcon from './components/PlatformMusicIcon.vue'
 import { membership } from './utils/membership'
 import { QISHUI_QUALITY_LABELS, qishuiQualityLabel } from './utils/qishui-quality'
 
@@ -149,6 +156,7 @@ const nickname = computed(() => {
 })
 
 const searchText = ref('')
+const globalSearch = ref(null)
 const showSearchSuggest = ref(false)
 const showLogin = ref(false)
 watch(showLogin, visible => { if (visible) showSearchSuggest.value = false })
@@ -160,6 +168,20 @@ const showCreatePlaylist = ref(false)
 const newPlaylistName = ref('')
 const showSpeedMenu = ref(false)
 const showQualityMenu = ref(false)
+// 底部音质/倍速菜单互斥，点击菜单外区域或切换页面时收起，避免两个菜单叠在一起
+const toggleSpeedMenu = () => {
+    showQualityMenu.value = false
+    showSpeedMenu.value = !showSpeedMenu.value
+}
+const toggleQualityMenu = () => {
+    showSpeedMenu.value = false
+    showQualityMenu.value = !showQualityMenu.value
+}
+const onFooterMenuDocClick = (e) => {
+    if (e.target?.closest?.('.speed-selector-container, .quality-selector-container')) return
+    showSpeedMenu.value = false
+    showQualityMenu.value = false
+}
 const showDonate = ref(false)
 // Cookie/Token 查看弹窗(可复制，QQ 与酷狗共用)
 const showCookieModal = ref(false)
@@ -332,11 +354,9 @@ const updateInfo = ref({ available: false, version: '', notes: '', downloadUrl: 
 const failedFooterCover = ref('')
 watch(() => playerStore.currentSong.id, () => { failedFooterCover.value = '' })
 
-const getFooterCoverUrl = () => {
-    const picUrl = playerStore.currentSong.id ? playerStore.currentSong.al?.picUrl || playerStore.currentSong.picUrl || '' : ''
-    if (!picUrl) return ''
-    return picUrl
-}
+const footerCoverUrl = computed(() => playerStore.currentSong.id ? playerStore.currentSong.al?.picUrl || playerStore.currentSong.picUrl || '' : '')
+const playbackPercent = computed(() => Math.max(0, Math.min(100, 100 * playerStore.currentTime / (playerStore.currentSong.duration || 1))))
+const playbackLabel = computed(() => playerStore.playbackLoading ? '取消加载' : playerStore.isPlaying ? '暂停' : '播放')
 
 // 网易云真实音质选项（已实测：6 档真实，jymaster/sky/dolby 全部映射成 jyeffect 故不显示）
 // 参考 API: /song/url/v1 的 level 参数
@@ -429,17 +449,17 @@ const onPlatformChange = (key) => {
 
 // 各平台侧边栏导航项（动态切换）
 const neteaseNavItems = [
-    { id: '/', label: '发现音乐', icon: Music },
+    { id: '/', label: '发现音乐', icon: Compass },
     { id: '/video', label: 'MV', icon: Tv },
 ]
 const qqNavItems = [
-    { id: '/qq', label: '发现音乐', icon: Music },
+    { id: '/qq', label: '发现音乐', icon: Compass },
     { id: '/qq/singers', label: '歌手', icon: Mic },
     { id: '/qq/categories', label: '歌单分类', icon: ListMusic },
 ]
 // 酷狗概念版导航项（与 QQ 模式一致）
 const kugouNavItems = [
-    { id: '/kugou', label: '发现音乐', icon: Music },
+    { id: '/kugou', label: '发现音乐', icon: Compass },
     { id: '/kugou/singers', label: '歌手', icon: Mic },
     { id: '/kugou/categories', label: '歌单分类', icon: ListMusic },
 ]
@@ -469,7 +489,6 @@ watch(() => route.path, () => {
 // ===== 侧边栏滑动指示条：单条竖线在菜单项间平滑滑动到当前激活项 =====
 const sidebarContainerRef = ref(null)
 const indicatorY = ref(0)
-const indicatorH = ref(0)
 const indicatorVisible = ref(false)
 // 首次定位前禁用过渡，避免初始加载时竖条从顶部"滑"下来
 const indicatorReady = ref(false)
@@ -485,7 +504,6 @@ const updateSidebarIndicator = () => {
         return
     }
     indicatorY.value = el.offsetTop
-    indicatorH.value = el.offsetHeight
     indicatorVisible.value = true
     if (!indicatorReady.value) {
         requestAnimationFrame(() => requestAnimationFrame(() => { indicatorReady.value = true }))
@@ -523,7 +541,6 @@ const libraryNavItems = [
     { id: '/netease-cloud', label: '官方云盘', icon: Database },
     { id: '/downloads', label: '下载', icon: Download },
     { id: '/smart-edu', label: '智慧教育', icon: GraduationCap },
-    { id: '/settings', label: '设置', icon: Settings },
 ]
 
 // ===== 隐藏分区（设置页勾选，事件即时生效；"设置"不可隐藏） =====
@@ -533,8 +550,9 @@ window.addEventListener('sections-changed', () => {
     hiddenSections.value = JSON.parse(localStorage.getItem('hidden_sections') || '[]')
 })
 const visibleNavItems = computed(() =>
-    (platformStore.isQishui ? [{ id: '/qishui', label: '发现音乐', icon: Music }] : platformStore.isQQ ? qqNavItems : platformStore.isKugou ? kugouNavItems : neteaseNavItems).filter(i => sectionVisible(i.id))
+    (platformStore.isQishui ? [{ id: '/qishui', label: '发现音乐', icon: Compass }] : platformStore.isQQ ? qqNavItems : platformStore.isKugou ? kugouNavItems : neteaseNavItems).filter(i => sectionVisible(i.id))
 )
+const homePath = computed(() => platformStore.isNetease ? '/' : '/' + platformStore.current)
 const visibleVideoChildren = computed(() => videoChildren.filter(i => sectionVisible(i.id)))
 const visibleLibraryItems = computed(() =>
     libraryNavItems.filter(i => (i.id !== '/netease-cloud' || platformStore.isNetease) && sectionVisible(i.id))
@@ -623,9 +641,18 @@ const SHORTCUT_ACTIONS = {
     togglePlayMode: () => playerStore.togglePlayMode()
 }
 const onGlobalKeydown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && globalSearch.value && !playerStore.showSongDetail && !playerStore.showMvPlayer) {
+        e.preventDefault()
+        globalSearch.value.focus()
+        return
+    }
+    if (e.key === 'Escape' && playerStore.showPlaylist) {
+        playerStore.showPlaylist = false
+        return
+    }
     const t = e.target
     // 输入框/文本区/可编辑区域中输入时跳过，避免抢键
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+    if (t?.closest?.('input, textarea, button, summary, [role="combobox"], [contenteditable="true"]')) return
     for (const id in SHORTCUT_ACTIONS) {
         if (settingsStore.shortcuts[id] && comboMatches(e, settingsStore.shortcuts[id])) {
             e.preventDefault()
@@ -639,6 +666,7 @@ onMounted(() => {
   playerStore.restorePlaybackState()
   playerStore.initAudio()
   window.addEventListener('keydown', onGlobalKeydown)
+  document.addEventListener('click', onFooterMenuDocClick)
 
   // 平台隔离：QQ 平台不调网易云 fetchStatus；网易云平台不调 QQ fetchUserPlaylists
   if (platformStore.isNetease) {
@@ -728,6 +756,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
+  document.removeEventListener('click', onFooterMenuDocClick)
   bridgeDisposers.splice(0).forEach(dispose => dispose())
 })
 
@@ -873,55 +902,6 @@ const clearQueue = async () => {
     if (confirmed) playerStore.clearPlaylist()
 }
 
-// Draggable Progress/Volume
-const isDraggingProgress = ref(false)
-const isDraggingVolume = ref(false)
-
-const startDragProgress = (e) => {
-    isDraggingProgress.value = true
-    handleProgressDrag(e)
-    window.addEventListener('mousemove', handleProgressDrag)
-    window.addEventListener('mouseup', stopDragProgress)
-}
-
-const handleProgressDrag = (e) => {
-    if (!isDraggingProgress.value) return
-    const barra = document.querySelector('.progress-bar')
-    if (!barra) return
-    const rect = barra.getBoundingClientRect()
-    const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    playerStore.setProgress(percent)
-}
-
-const stopDragProgress = () => {
-    isDraggingProgress.value = false
-    window.removeEventListener('mousemove', handleProgressDrag)
-    window.removeEventListener('mouseup', stopDragProgress)
-}
-
-const startDragVolume = (e) => {
-    isDraggingVolume.value = true
-    handleVolumeDrag(e)
-    window.addEventListener('mousemove', handleVolumeDrag)
-    window.addEventListener('mouseup', stopDragVolume)
-}
-
-const handleVolumeDrag = (e) => {
-    if (!isDraggingVolume.value) return
-    const barra = document.querySelector('.volume-slider')
-    if (!barra) return
-    const rect = barra.getBoundingClientRect()
-    // 音量条满格 100(增益通过 boost 按钮实现,不通过拖拽)
-    const vol = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)))
-    playerStore.setVolume(vol)
-}
-
-const stopDragVolume = () => {
-    isDraggingVolume.value = false
-    window.removeEventListener('mousemove', handleVolumeDrag)
-    window.removeEventListener('mouseup', stopDragVolume)
-}
-
 // 音量滚轮调整:步进 10(向上增大,向下减小),范围 0-100
 const onVolumeWheel = (e) => {
     e.preventDefault()
@@ -976,7 +956,7 @@ const openGithub = () => {
 </script>
 
 <template>
-  <div class="app-container" :class="{ 'is-desktop-lyrics': route.path === '/desktop-lyrics', 'apple-detail-open': playerStore.showSongDetail && detailPreferences.style === 'apple' }" :data-platform="platformStore.current">
+  <div class="app-container editorial-shell" :class="{ 'is-desktop-lyrics': route.path === '/desktop-lyrics', 'apple-detail-open': playerStore.showSongDetail && detailPreferences.style === 'apple' }" :data-platform="platformStore.current" :data-color-scheme="settingsStore.colorScheme">
     <Toast />
     <VideoDownloadToast />
     <ConfirmModal
@@ -1123,36 +1103,27 @@ const openGithub = () => {
 
 <div v-if="routeLoading" class="route-loading" role="progressbar" aria-label="正在打开页面"><span /></div>
 <header class="header" v-show="!playerStore.showSongDetail && !playerStore.showMvPlayer">
-        <div class="header-left no-drag">
-          <div class="logo clickable" @click="navigateTo(platformStore.isQishui ? '/qishui' : platformStore.isQQ ? '/qq' : platformStore.isKugou ? '/kugou' : '/')">
-            <div class="logo-icon">
-              <Music :size="20" color="white" />
-            </div>
-            <span>茗韵时光</span>
-          </div>
-          <!-- 平台切换:下拉框(网易云 / 酷狗概念版 / QQ 音乐) -->
-          <div class="platform-select-wrapper" :title="`当前：${platformStore.currentPlatform.label}`">
-            <CustomSelect
-                :model-value="platformStore.current"
-                :options="platformOptions"
-                transparent
-                compact
-                class="platform-select-sm"
-                @change="onPlatformChange"
-            />
-          </div>
-          <div class="nav-arrows">
-            <div class="arrow-btn clickable" @click="router.back()">
-                <ChevronLeft :size="18" />
-            </div>
-            <div class="arrow-btn clickable" @click="router.forward()">
-                <ChevronRight :size="18" />
+        <div class="header-left">
+          <div class="brand-cell">
+            <button type="button" class="logo clickable" title="返回发现音乐" aria-label="茗韵时光首页" @click="navigateTo(homePath)">
+              <span class="logo-icon"><img src="/icon.png" alt="" width="25" height="25" /></span>
+              <span>茗韵时光</span>
+            </button>
+            <div class="nav-arrows">
+              <button type="button" class="arrow-btn clickable" aria-label="返回" title="返回" @click="router.back()">
+                  <ChevronLeft :size="18" />
+              </button>
+              <button type="button" class="arrow-btn clickable" aria-label="前进" title="前进" @click="router.forward()">
+                  <ChevronRight :size="18" />
+              </button>
             </div>
           </div>
           <div class="header-search">
             <SearchInput
+                ref="globalSearch"
                 v-model="searchText"
-                placeholder="搜索"
+                placeholder="搜索歌曲、歌手、歌单"
+                label="搜索音乐"
                 @submit="handleSearch"
                 @focus="onSearchFocus"
                 @blur="onSearchBlur"
@@ -1165,29 +1136,37 @@ const openGithub = () => {
                 @select-item="onSelectItem"
               />
             </SearchInput>
-            <div class="mic-icon clickable">
-              <Mic :size="16" />
-            </div>
-            <div class="keyboard-btn clickable no-drag" @click="openOsk" title="打开虚拟键盘">
-                <Keyboard :size="18" />
-            </div>
-            <div class="author-tag clickable no-drag" @click="openAuthorLink">
-                By XiaoMingKY
-            </div>
-            <div class="github-link no-drag" @click="openGithub" title="GitHub">
-                <Github :size="16" />
-            </div>
-            <div class="donate-link no-drag" @click="showDonate = true" title="赞赏支持">
-                <HeartHandshake :size="16" />
-            </div>
+            <kbd class="search-shortcut" aria-hidden="true">Ctrl K</kbd>
           </div>
         </div>
         
-        <div class="header-right no-drag">
+        <div class="header-right">
+          <div class="platform-select-wrapper" :title="`当前：${platformStore.currentPlatform.label}`">
+            <CustomSelect :model-value="platformStore.current" :options="platformOptions" label="切换音乐平台"
+              transparent compact class="platform-select-sm" :menu-class="'platform-select-menu platform-select-menu--' + settingsStore.colorScheme" @change="onPlatformChange">
+              <template #trigger-prefix>
+                <span class="platform-dot" :class="['platform-dot--' + platformStore.current, 'platform-dot--' + settingsStore.colorScheme]">
+                  <PlatformMusicIcon :platform="platformStore.current" />
+                </span>
+              </template>
+              <template #option-prefix="{ option }">
+                <PlatformMusicIcon v-if="platformOptions.some(platform => platform.value === option.value)" :platform="option.value" />
+              </template>
+            </CustomSelect>
+          </div>
+          <details class="header-tools">
+            <summary title="更多工具" aria-label="更多工具"><Ellipsis :size="19" /></summary>
+            <div class="header-tool-menu" @click="$event.currentTarget.closest('details').open = false">
+              <button type="button" @click="openOsk"><Keyboard :size="15" />虚拟键盘</button>
+              <button type="button" @click="openAuthorLink"><User :size="15" />XiaoMingKY</button>
+              <button type="button" @click="openGithub"><Github :size="15" />GitHub</button>
+              <button type="button" @click="showDonate = true"><HeartHandshake :size="15" />赞赏支持</button>
+            </div>
+          </details>
           <div class="user-info-container">
             <div class="user-info clickable" @click="isLoggedIn ? toggleUserMenu() : (showLogin = true)">
               <img v-if="isLoggedIn && avatarUrl" :src="avatarUrl" class="avatar" />
-              <div v-else class="avatar"></div>
+              <span v-else class="avatar"><User :size="15" /></span>
               <span class="nickname">{{ isLoggedIn ? nickname : '未登录' }}</span>
               <span v-if="isLoggedIn && platformStore.isKugou && currentMembership.status === 'active'" class="official-membership-badge" :title="membershipTitle"><img v-if="currentMembership.icon" :src="currentMembership.icon" :alt="currentMembership.label" /><span v-else>{{ currentMembership.label }}</span></span>
               <span v-if="isLoggedIn && platformStore.isNetease && currentMembership.status === 'active' && currentMembership.icon" class="official-membership-badge" :title="membershipTitle"><img :src="currentMembership.icon" :alt="currentMembership.label" /></span>
@@ -1301,11 +1280,12 @@ const openGithub = () => {
     <div class="main-layout">
       <aside class="sidebar">
         <div class="sidebar-scroll-container" ref="sidebarContainerRef">
+            <div class="sidebar-label online-label">在线音乐</div>
             <!-- 滑动指示条：单条竖线平滑滑动到当前激活菜单项 -->
             <div
                 class="sidebar-indicator"
                 :class="{ ready: indicatorReady, visible: indicatorVisible }"
-                :style="{ transform: `translateY(${indicatorY}px)`, height: indicatorH + 'px' }"
+                :style="{ transform: `translateY(${indicatorY}px)` }"
             ></div>
             <!-- Navigation：根据平台动态显示 -->
             <div class="sidebar-section">
@@ -1313,7 +1293,8 @@ const openGithub = () => {
                 v-for="item in visibleNavItems"
                 :key="item.id"
                 class="menu-item"
-                :class="{ active: (item.id === '/qq' || item.id === '/kugou' || item.id === '/') ? route.path === item.id : route.path.startsWith(item.id) }"
+                :class="{ active: item.id === homePath ? route.path === item.id : route.path.startsWith(item.id) }"
+                :title="item.label"
                 @click="navigateTo(item.id)"
               >
                 <component :is="item.icon" :size="18" />
@@ -1355,6 +1336,7 @@ const openGithub = () => {
                 :key="item.id"
                 class="menu-item"
                 :class="{ active: route.path === item.id || (item.id === '/entertainment' && route.path.startsWith('/entertainment/')) }"
+                :title="item.label"
                 @click="navigateTo(item.id)"
               >
                 <component :is="item.icon" :size="18" />
@@ -1383,6 +1365,9 @@ const openGithub = () => {
                 <div class="menu-item" :class="{ active: route.path === '/kugou/library' }" @click="navigateTo('/kugou/library')"><ListPlus :size="18" /><span class="menu-label">管理歌单</span></div>
             </template>
         </div>
+        <button type="button" class="sidebar-settings" title="设置" :aria-current="route.path === '/settings' ? 'page' : undefined" @click="navigateTo('/settings')">
+          <Settings :size="17" /><span class="menu-label">设置</span>
+        </button>
       </aside>
 
       <div class="main-content-wrapper">
@@ -1403,56 +1388,57 @@ const openGithub = () => {
     </div>
 
     <footer class="footer" :class="{ 'is-transparent': playerStore.showSongDetail && playerStore.bgMode === 'cover' && detailPreferences.style !== 'apple', 'is-apple-detail': playerStore.showSongDetail && detailPreferences.style === 'apple' }">
-      <div class="song-info" @click="toggleSongDetailOverlay">
-        <img v-if="getFooterCoverUrl() && failedFooterCover !== getFooterCoverUrl()" :src="getFooterCoverUrl()" class="song-cover" @error="failedFooterCover = getFooterCoverUrl()" />
-        <span v-else class="song-cover song-cover-placeholder" aria-hidden="true"><Music :size="26" /></span>
+      <div class="song-info">
+        <button type="button" class="footer-art" :disabled="!playerStore.currentSong.id" title="歌曲详情和歌词" aria-label="打开或关闭歌曲详情和歌词"
+          :aria-pressed="playerStore.showSongDetail" @click="toggleSongDetailOverlay">
+          <Music :size="22" aria-hidden="true" />
+          <Transition name="footer-cover">
+            <img v-if="footerCoverUrl && failedFooterCover !== footerCoverUrl" :key="footerCoverUrl" :src="footerCoverUrl"
+              class="song-cover" alt="" @error="failedFooterCover = $event.target.getAttribute('src')" />
+          </Transition>
+        </button>
         <div class="song-detail">
           <div class="song-name-row">
-            <span class="song-name" :title="playerStore.currentSong.name">{{ playerStore.currentSong.name }}<small v-if="playerStore.currentSong.isPreview"> · 试听</small></span>
+            <button type="button" class="song-name" :disabled="!playerStore.currentSong.id" :title="playerStore.currentSong.id ? playerStore.currentSong.name : undefined" @click="toggleSongDetailOverlay">{{ playerStore.currentSong.id ? playerStore.currentSong.name : '未在播放' }}<small v-if="playerStore.currentSong.isPreview"> · 试听</small></button>
             <SongVipBadge :song="playerStore.currentSong" />
-            <Heart
-              :size="16"
-              class="heart-icon clickable hover-red"
-              :class="{ 'text-red': playerStore.isLiked }"
-              :fill="playerStore.isLiked ? platformStore.themeColor : 'none'"
-              :color="playerStore.isLiked ? platformStore.themeColor : 'currentColor'"
-              @click.stop="playerStore.toggleLike()"
-            />
+            <button v-if="playerStore.currentSong.id" type="button" class="footer-icon heart-icon" :aria-pressed="playerStore.isLiked" aria-label="喜欢歌曲" title="喜欢歌曲" @click="playerStore.toggleLike()">
+              <Heart :size="15" :fill="playerStore.isLiked ? 'currentColor' : 'none'" />
+            </button>
           </div>
-          <span class="artist-name" :title="playerStore.currentSong.artist">{{ playerStore.currentSong.artist }}</span>
+          <span v-if="playerStore.currentSong.id" class="artist-name" :title="playerStore.currentSong.artist">{{ playerStore.currentSong.artist }}</span>
         </div>
       </div>
 
       <div class="player-controls">
         <div class="control-btns">
-          <div class="mode-btn clickable hover-red" :title="`播放模式：${playModeLabel}`" :aria-label="`播放模式：${playModeLabel}`" @click="playerStore.togglePlayMode()">
+          <button type="button" class="footer-icon mode-btn" :title="`播放模式：${playModeLabel}`" :aria-label="`播放模式：${playModeLabel}`" @click="playerStore.togglePlayMode()">
              <Repeat v-if="playerStore.playMode === 0" :size="18" />
              <Repeat1 v-else-if="playerStore.playMode === 1" :size="18" class="text-red" />
              <Shuffle v-else :size="18" />
-          </div>
-          <SkipBack :size="20" fill="currentColor" class="clickable hover-red" @click="playerStore.prev()" />
-          <div class="play-circle" @click="playerStore.togglePlay()">
-             <Play v-if="!playerStore.isPlaying" :size="22" fill="#333" style="margin-left: 2px" />
-             <Pause v-else :size="20" fill="#333" />
-          </div>
-          <SkipForward :size="20" fill="currentColor" class="clickable hover-red" @click="playerStore.next()" />
-          <span class="lyric-btn-static clickable hover-red" @click="toggleSongDetailOverlay">词</span>
-          <span
-            class="desktop-lyric-btn clickable hover-red"
+          </button>
+          <button type="button" class="footer-icon" title="上一首" aria-label="上一首" @click="playerStore.prev()"><SkipBack :size="19" fill="currentColor" /></button>
+          <button type="button" class="play-circle" :title="playbackLabel" :aria-label="playbackLabel" @click="playerStore.togglePlay()">
+             <LoaderCircle v-if="playerStore.playbackLoading" :size="20" class="play-spinner" />
+             <Pause v-else-if="playerStore.isPlaying" :size="19" fill="currentColor" />
+             <Play v-else :size="19" fill="currentColor" class="play-glyph" />
+          </button>
+          <button type="button" class="footer-icon" title="下一首" aria-label="下一首" @click="playerStore.next()"><SkipForward :size="19" fill="currentColor" /></button>
+          <button type="button" class="footer-icon lyric-btn-static" aria-label="歌曲详情和歌词" title="歌曲详情和歌词" :aria-pressed="playerStore.showSongDetail" @click="toggleSongDetailOverlay">词</button>
+          <button
+            type="button" class="footer-icon desktop-lyric-btn"
             :class="{ active: playerStore.showDesktopLyrics }"
             title="开启/关闭桌面歌词"
+            aria-label="桌面歌词" :aria-pressed="playerStore.showDesktopLyrics"
             @click="playerStore.toggleDesktopLyrics()"
           >
             <Tv :size="16" />
-          </span>
+          </button>
         </div>
         <div class="progress-bar-container">
           <span class="time">{{ formatTime(playerStore.currentTime) }}</span>
-          <div class="progress-bar" :class="{ dragging: isDraggingProgress }" @mousedown="startDragProgress">
-            <div class="progress-fill" :style="{ width: (playerStore.currentTime / (playerStore.currentSong.duration || 1) * 100) + '%' }">
-              <div class="progress-dot"></div>
-            </div>
-          </div>
+          <input type="range" class="progress-bar footer-range" min="0" max="100" step="0.1" :value="playbackPercent" :style="{ '--range-value': playbackPercent + '%' }"
+            :disabled="!playerStore.currentSong.duration" aria-label="播放进度" :aria-valuetext="formatTime(playerStore.currentTime) + ' / ' + formatTime(playerStore.currentSong.duration)"
+            @input="playerStore.setProgress($event.target.valueAsNumber / 100)" />
           <span class="time">{{ formatTime(playerStore.currentSong.duration) }}</span>
         </div>
       </div>
@@ -1460,11 +1446,9 @@ const openGithub = () => {
       <div class="extra-controls">
         <div class="volume-control flex items-center gap-2">
           <Volume2 :size="18" class="clickable hover-red" />
-          <div class="volume-slider" :class="{ dragging: isDraggingVolume, boosted: playerStore.volume > 100 }" @mousedown="startDragVolume" @wheel="onVolumeWheel">
-            <div class="volume-fill" :style="{ width: Math.min(100, playerStore.volume) + '%' }">
-               <div class="progress-dot"></div>
-            </div>
-          </div>
+          <input type="range" class="volume-slider footer-range" min="0" max="100" :value="Math.min(100, playerStore.volume)"
+            :style="{ '--range-value': Math.min(100, playerStore.volume) + '%' }" :class="{ boosted: playerStore.volume > 100 }"
+            aria-label="音量" :aria-valuetext="playerStore.volume + '%'" @input="playerStore.setVolume($event.target.valueAsNumber)" @wheel="onVolumeWheel" />
           <span class="volume-value">{{ playerStore.volume > 100 ? (playerStore.volume / 100).toFixed(1) + 'x' : playerStore.volume }}</span>
           <span class="boost-btn clickable" :class="{ active: playerStore.volume > 100 }" @click="boostVolume" title="音量增益(每次 +50%,最大 500%)">
             <Zap :size="14" />
@@ -1474,7 +1458,7 @@ const openGithub = () => {
         <EqPanel />
 
         <div class="speed-selector-container">
-            <div class="quality-badge clickable" @click="showSpeedMenu = !showSpeedMenu">
+            <div class="quality-badge clickable" @click="toggleSpeedMenu">
                 {{ playerStore.playbackRate }}x
             </div>
             <Transition name="menu-fade">
@@ -1490,7 +1474,7 @@ const openGithub = () => {
         </div>
 
         <div class="quality-selector-container">
-            <div class="quality-badge clickable" :title="qualityStreamDescription || '显示当前音源的实际音质'" @click="showQualityMenu = !showQualityMenu">
+            <div class="quality-badge clickable" :title="qualityStreamDescription || '显示当前音源的实际音质'" @click="toggleQualityMenu">
                 {{ qualityBadgeLabel }}
             </div>
 
@@ -1511,14 +1495,15 @@ const openGithub = () => {
             </Transition>
         </div>
 
-        <ListMusic :size="18" class="clickable hover-red" @click="playerStore.showPlaylist = !playerStore.showPlaylist" />
+        <button type="button" class="footer-icon queue-toggle" title="播放队列" aria-label="播放队列" aria-controls="playback-queue"
+          :aria-expanded="playerStore.showPlaylist" @click="playerStore.showPlaylist = !playerStore.showPlaylist"><ListMusic :size="19" /></button>
       </div>
     </footer>
 
     <!-- Playlist Drawer -->
     <Transition name="drawer-fade">
     <div v-if="playerStore.showPlaylist" class="playlist-drawer-overlay" @click.self="playerStore.showPlaylist = false">
-      <aside class="playlist-drawer" aria-label="播放队列">
+      <aside id="playback-queue" class="playlist-drawer" aria-label="播放队列" :style="{ '--queue-rows-height': Math.min(playerStore.playlist.length, 7) * 64 + 'px' }">
         <div class="drawer-header">
           <div>
             <h3>播放队列</h3>
@@ -1535,7 +1520,7 @@ const openGithub = () => {
           <strong>队列是空的</strong>
           <span>在歌曲的更多操作中加入队列</span>
         </div>
-        <QueueList v-else :items="playerStore.playlist" :current-index="playerStore.currentIndex" :duration="getQueueSongDuration" :format-time="formatTime"
+        <QueueList v-else :items="playerStore.playlist" :current-index="playerStore.currentIndex" :playing="playerStore.isPlaying" :duration="getQueueSongDuration" :format-time="formatTime"
           @play="playQueueSong" @next="playQueueSongNext" @remove="removeQueueSong" @move="playerStore.movePlaylistItem" />
       </aside>
     </div>

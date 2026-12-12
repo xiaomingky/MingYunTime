@@ -285,10 +285,10 @@ export class QishuiClient {
             this.passportRateCount++
             const header = response.headers?.['retry-after']
             const retryAfter = header === undefined ? 0 : /^\d+(?:\.\d+)?$/.test(String(header)) ? this.now() + Number(header) * 1000 : Date.parse(header)
-            // Passport's cooldown is short-lived. A long local block keeps a
-            // still-valid QR unusable after the server has already recovered;
-            // pause briefly, then let the view resume by itself.
-            const backoff = Math.min(30000, 8000 * 2 ** Math.min(this.passportRateCount - 1, 2))
+            // Start with a full minute when Passport gives no Retry-After
+            // header. Short retries were repeatedly landing inside the same
+            // server-side throttle window during QR status checks.
+            const backoff = Math.min(5 * 60_000, 60_000 * 2 ** Math.min(this.passportRateCount - 1, 3))
             this.passportRetryAt = Math.max(this.now() + backoff, Number.isFinite(retryAfter) ? retryAfter : 0)
             throw Object.assign(new QishuiError('passport_rate_limited', '汽水登录服务限制请求频率，将在冷却结束后自动继续'), { retryAt: this.passportRetryAt })
         }
@@ -309,6 +309,12 @@ export class QishuiClient {
         return login
     }
     async qrCreate() {
+        if (this.qrCreatePending) return this.qrCreatePending
+        const pending = this.createQrGrant()
+        this.qrCreatePending = pending
+        try { return await pending } finally { if (this.qrCreatePending === pending) this.qrCreatePending = null }
+    }
+    async createQrGrant() {
         const now = this.now()
         // Pressing refresh while a QR is still valid must not mint another
         // Passport grant (each one also opens an isolated browser). Reusing it

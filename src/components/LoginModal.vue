@@ -73,7 +73,7 @@ function focusSodaTab(event, index) {
     loginMode.value = sodaTabs[selected].mode
     event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[selected]?.focus()
 }
-let sodaLoginId = '', sodaTimer = null, sodaGeneration = 0, sodaPollOnce = null
+let sodaLoginId = '', sodaTimer = null, sodaGeneration = 0, sodaPollOnce = null, sodaPollInFlight = false
 function stopSodaPolling() {
     sodaGeneration++
     if (sodaTimer) clearTimeout(sodaTimer)
@@ -86,9 +86,13 @@ function stopSodaLogin() {
     sodaLoginId = ''; sodaBusy.value = false
 }
 function checkSodaLogin() {
-    if (!sodaCooling.value && sodaPollOnce) return sodaPollOnce()
+    if (sodaCooling.value || sodaPollInFlight || !sodaPollOnce) return
+    if (sodaTimer) clearTimeout(sodaTimer)
+    sodaTimer = null
+    return sodaPollOnce()
 }
 async function startSodaLogin() {
+    if (sodaBusy.value || !props.show) return
     // While Passport is cooling down, refreshing would only re-use the same
     // QR. Keep it on screen and let the scheduled auto-check resume instead.
     if (sodaCooling.value && sodaQr.value) { sodaMessage.value = '二维码仍然有效，正在等待自动续查…'; return }
@@ -103,6 +107,12 @@ async function startSodaLogin() {
         sodaMessage.value = res.reused ? '二维码仍然有效，正在检查登录状态…' : '请使用汽水音乐 App 扫码'
         const poll = async () => {
             if (generation !== sodaGeneration) return
+            if (sodaPollInFlight) {
+                sodaTimer = setTimeout(poll, 1000)
+                return
+            }
+            sodaPollInFlight = true
+            sodaCanCheck.value = false
             try {
                 const status = await qishuiInvoke('qr-check', { loginId: res.loginId })
                 if (generation !== sodaGeneration) return
@@ -124,8 +134,9 @@ async function startSodaLogin() {
                 if (status.status === 'verification_required') {
                     sodaMessage.value = status.message || '请在弹出的窗口完成汽水安全验证，完成后会继续登录'
                     // Keep this QR and its isolated login session alive while the
-                    // security window finishes. Schedule only after this request.
-                    sodaTimer = setTimeout(poll, 2500)
+                    // security window finishes. A manual check is available in
+                    // the meantime, and automatic checks stay on the normal cadence.
+                    sodaTimer = setTimeout(poll, 20000)
                     return
                 }
                 if (['scanned', 'scaned'].includes(status.status)) {
@@ -133,7 +144,7 @@ async function startSodaLogin() {
                     // confirms in the app, then accept the account automatically.
                     sodaMessage.value = '已扫码，请在汽水音乐 App 中点击确认，确认后会自动登录'
                     sodaCanCheck.value = true
-                    sodaTimer = setTimeout(poll, 5000)
+                    sodaTimer = setTimeout(poll, 10000)
                     return
                 }
                 sodaMessage.value = status.message || '请使用汽水音乐 App 扫码'
@@ -141,18 +152,21 @@ async function startSodaLogin() {
                 // Waiting for a scan needs no rapid polling. A slower interval
                 // still detects it automatically and leaves Passport's request
                 // budget for the confirmation phase.
-                sodaTimer = setTimeout(poll, 15000)
+                sodaTimer = setTimeout(poll, 30000)
             } catch (e) {
                 if (generation !== sodaGeneration) return
                 sodaMessage.value = e.message || '汽水扫码状态获取失败，请刷新二维码'
-                if (e.code === 'verification_required') sodaTimer = setTimeout(poll, 2500)
+                if (e.code === 'verification_required') sodaTimer = setTimeout(poll, 20000)
                 else stopSodaLogin()
+            } finally {
+                sodaPollInFlight = false
+                if (generation === sodaGeneration && sodaQr.value && !sodaCooling.value) sodaCanCheck.value = true
             }
         }
         sodaPollOnce = poll; sodaCanCheck.value = true
         // The first status query right after creation looks like a frequency
         // burst to Passport; let the server register the QR before polling.
-        sodaTimer = setTimeout(poll, 3000)
+        sodaTimer = setTimeout(poll, 20000)
     } catch (e) {
         if (generation !== sodaGeneration) return
         if (e.retryAt) {
@@ -482,7 +496,14 @@ watch(() => props.show, (newVal) => {
 watch(loginMode, (newVal) => {
     // Keep the QR grant while visiting another 汽水 sign-in tab so returning
     // to 扫码 reuses the same code instead of requesting another one.
-    if (isQishui.value) { sodaMessage.value = ''; sodaPhoneLogin.cancel(); if (newVal === 'qr' && props.show) startSodaLogin(); else stopSodaPolling(); return }
+    if (isQishui.value) {
+        sodaMessage.value = ''
+        sodaPhoneLogin.cancel()
+        stopSodaPolling()
+        sodaBusy.value = false
+        if (newVal === 'qr' && props.show) startSodaLogin()
+        return
+    }
     // 先停止所有轮询
     stopAllPolling()
     if (isKugou.value) {
@@ -496,10 +517,11 @@ watch(loginMode, (newVal) => {
 // 平台切换时重置登录态
 watch(() => platformStore.currentPlatform, () => {
     stopAllPolling()
+    const wasQr = loginMode.value === 'qr'
     loginMode.value = 'qr'
     qrImg.value = ''
     qrStatus.value = 0
-    if (props.show && loginMode.value === 'qr') startPlatformQr()
+    if (props.show && wasQr) startPlatformQr()
 })
 
 onUnmounted(() => { stopAllPolling(); stopSodaLogin() })

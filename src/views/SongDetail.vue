@@ -2182,7 +2182,7 @@ onMounted(() => {
 
 /* 沉浸模式：加深已播放/景深行的透明度，保证在封面背景上可读 */
 .is-cover-mode .lyric-line.played {
-  opacity: 0.5;
+  opacity: 0.56;
   color: rgba(0,0,0,0.6);
 }
 
@@ -2191,15 +2191,15 @@ onMounted(() => {
 }
 
 .is-cover-mode .lyric-line.blur-1 {
-  opacity: 0.7;
+  opacity: 0.82;
 }
 
 .is-cover-mode .lyric-line.blur-2 {
-  opacity: 0.55;
+  opacity: 0.68;
 }
 
 .is-cover-mode .lyric-line.blur-far {
-  opacity: 0.4;
+  opacity: 0.52;
 }
 
 .lyric-line:hover {
@@ -2230,15 +2230,15 @@ onMounted(() => {
 
 /* 移除 filter:blur，改用 opacity 模拟景深，避免 GPU 反复计算模糊 */
 .lyric-line.blur-1 {
-  opacity: 0.6;
+  opacity: 0.78;
 }
 
 .lyric-line.blur-2 {
-  opacity: 0.4;
+  opacity: 0.64;
 }
 
 .lyric-line.blur-far {
-  opacity: 0.25;
+  opacity: 0.48;
 }
 
 /* === 歌词变色模式：高亮行使用所选颜色 === */

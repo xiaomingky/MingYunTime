@@ -1,9 +1,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import { GripVertical, ListPlus, X, ChevronUp, ChevronDown, LocateFixed } from 'lucide-vue-next'
+import { GripVertical, ListPlus, X, ChevronUp, ChevronDown, LocateFixed, Music2 } from 'lucide-vue-next'
 import { queueEntries, queueWindow } from '../utils/queue-window'
 
-const props = defineProps({ items: { type: Array, required: true }, currentIndex: Number, duration: Function, formatTime: Function })
+const props = defineProps({ items: { type: Array, required: true }, currentIndex: Number, playing: Boolean, duration: Function, formatTime: Function })
 const emit = defineEmits(['play', 'next', 'remove', 'move'])
 const viewport = ref(null)
 const scrollTop = ref(0)
@@ -71,6 +71,7 @@ function keyboardMove(index, event) {
     const target = index + (event.key === 'ArrowUp' ? -1 : 1)
     if (target >= 0 && target < props.items.length) emit('move', index, target)
 }
+const coverUrl = song => song.al?.picUrl || song.picUrl || song.album?.picUrl || song.song?.album?.picUrl
 watch(() => props.currentIndex, () => { if (dragged.value < 0) nextTick(locateCurrent) })
 onMounted(() => {
     observer = new ResizeObserver(([entry]) => { viewportHeight.value = entry.contentRect.height })
@@ -95,7 +96,14 @@ onUnmounted(() => { observer?.disconnect(); stopDrag(); window.removeEventListen
              :style="{ top: `${entry.top}px` }" @click="emit('play', entry.song, $event)" @keydown.enter.prevent="emit('play', entry.song)" @keydown.space.prevent="emit('play', entry.song)"
              @keydown="keyboardMove(entry.index, $event)" @dragover="dragOver(entry.index, $event)" @drop="drop(entry.index, $event)">
           <span class="queue-grip" draggable="true" title="拖动排列" @click.stop @dragstart.stop="startDrag(entry.index, $event)" @dragend="stopDrag"><GripVertical :size="16" /></span>
-          <span class="queue-number">{{ entry.index === currentIndex ? '♫' : entry.index + 1 }}</span>
+          <span class="queue-number">
+            <span v-if="entry.index === currentIndex && playing" class="queue-equalizer" aria-label="正在播放"><i></i><i></i><i></i></span>
+            <template v-else>{{ entry.index + 1 }}</template>
+          </span>
+          <span class="queue-art" aria-hidden="true">
+            <Music2 :size="16" />
+            <img v-if="coverUrl(entry.song)" :key="coverUrl(entry.song)" :src="coverUrl(entry.song)" alt="" loading="lazy" @error="$event.target.hidden = true" />
+          </span>
           <div class="queue-copy"><strong>{{ entry.song.name }}</strong><span>{{ entry.song.ar?.map(a => a.name).join('/') || entry.song.artists?.map(a => a.name).join('/') || entry.song.artist || '未知歌手' }}</span></div>
           <span class="queue-duration">{{ formatTime(duration(entry.song)) }}</span>
           <div class="queue-actions" @click.stop @keydown.stop>
@@ -125,6 +133,14 @@ onUnmounted(() => { observer?.disconnect(); stopDrag(); window.removeEventListen
 .queue-row.after { box-shadow: inset 0 -2px var(--primary-color); }
 .queue-grip { cursor: grab; color: var(--text-light); flex-shrink: 0; display: flex; align-items: center; width: 20px; height: 36px; }
 .queue-number { width: 25px; flex-shrink: 0; font-size: 11px; color: var(--text-light); text-align: center; }
+.queue-art { position: relative; display: grid; place-items: center; flex: 0 0 36px; height: 36px; overflow: hidden; border-radius: 5px; background: var(--hover-bg); color: var(--text-light); }
+.queue-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.queue-equalizer { display: inline-flex; height: 13px; align-items: end; gap: 2px; color: var(--primary-color); vertical-align: middle; }
+.queue-equalizer i { width: 2px; height: 12px; border-radius: 3px; background: currentColor; transform-origin: bottom; animation: queue-meter .69s ease-in-out infinite alternate; }
+.queue-equalizer i:nth-child(2) { animation-delay: -.41s; }
+.queue-equalizer i:nth-child(3) { animation-delay: -.18s; }
+@keyframes queue-meter { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+:global(html.reduce-motion) .queue-equalizer i:nth-child(2) { height: 8px; }
 .queue-copy { min-width: 0; flex: 1; }
 .queue-copy strong, .queue-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-copy strong { font-size: 13px; font-weight: 500; }

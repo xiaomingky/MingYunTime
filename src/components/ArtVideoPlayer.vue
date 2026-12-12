@@ -359,19 +359,6 @@ function buildSettings() {
         default: Math.abs(gainBoost.value - step) < 0.01,
         html: `${Math.round(step * 100)}%`
     }))
-    const enhancementSelector = [
-        ...enhancementModes.map(mode => ({
-            value: mode.value,
-            name: `enhancement-${mode.value}`,
-            default: preferredMode.value === mode.value && !preferredInterpolation.value,
-            html: mode.label
-        })),
-        {
-            value: 'advanced',
-            name: 'enhancement-advanced',
-            html: '高级设置…'
-        }
-    ]
     const settings = [
         {
             name: 'gainBoostSettings',
@@ -387,19 +374,11 @@ function buildSettings() {
         {
             name: 'videoEnhancementSettings',
             html: '画面增强',
-            width: 200,
-            tooltip: preferredMode.value === 'off' ? '关闭' : enhancementModes.find(mode => mode.value === preferredMode.value)?.label || '关闭',
-            selector: enhancementSelector,
-            onSelect(item) {
-                if (item.value === 'advanced') {
-                    this.setting.show = false
-                    showEnhancementPanel.value = true
-                    showGainPanel.value = false
-                    showEpPanel.value = false
-                    return '高级设置'
-                }
-                void setEnhancement(item.value, preferredInterpolation.value)
-                return item.html
+            tooltip: preferredMode.value === 'off' && !preferredInterpolation.value ? '关闭' : enhancementModes.find(mode => mode.value === preferredMode.value)?.label || '运动补偿',
+            onClick() {
+                showEnhancementPanel.value = true
+                showGainPanel.value = false
+                showEpPanel.value = false
             }
         },
         {
@@ -1533,4 +1512,57 @@ defineExpose({ get art() { return art } })
 .avp-compare-slider::-moz-range-track { height: 44px; background: transparent; }
 .avp-compare-slider::-moz-range-thumb { width: 40px; height: 40px; border: 0; background: transparent; }
 .avp-compare-slider:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* 画面增强面板：沿用播放器原生设置面板的观感（纯黑半透明、直角、紧凑列表行） */
+.avp-ep-panel.avp-enhancement-panel {
+    width: 236px;
+    background: rgba(0, 0, 0, .85);
+    backdrop-filter: saturate(180%) blur(20px);
+    border: 0;
+    border-radius: 3px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.avp-enhancement-panel .avp-ep-header {
+    padding: 10px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+.avp-enhancement-panel .avp-ep-close {
+    width: 22px;
+    height: 22px;
+    border-radius: 3px;
+    background: transparent;
+}
+.avp-enhancement-panel .avp-ep-close:hover { background: rgba(255, 255, 255, .12); }
+.avp-enhancement-panel .avp-ep-list { padding: 4px; gap: 0; }
+.avp-enhancement-panel .avp-ep-item {
+    min-height: 32px;
+    padding: 7px 11px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, .86);
+    font-size: 12px;
+    text-align: left;
+}
+.avp-enhancement-panel .avp-ep-item:hover { background: rgba(255, 255, 255, .1); }
+.avp-enhancement-panel .avp-ep-item.active {
+    color: #fff;
+    background: rgba(255, 255, 255, .12);
+    border: 0;
+}
+.avp-enhancement-panel .avp-info-toggle {
+    width: 100%;
+    margin: 0;
+    padding: 8px 11px;
+    border-radius: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, .86);
+}
+.avp-enhancement-panel .avp-info-toggle:hover:not(:disabled) { background: rgba(255, 255, 255, .1); }
+.avp-enhancement-panel .avp-enhancement-note { margin: 4px 12px 10px; color: rgba(255, 255, 255, .5); }
+.avp-enhancement-panel .avp-switch { width: 26px; height: 15px; background: rgba(255, 255, 255, .22); }
+.avp-enhancement-panel .avp-switch::after { width: 11px; height: 11px; }
+.avp-enhancement-panel .avp-switch.active { background: #c20c0c; }
+.avp-enhancement-panel .avp-switch.active::after { transform: translateX(11px); }
 </style>

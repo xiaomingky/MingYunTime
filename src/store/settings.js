@@ -47,7 +47,6 @@ export function formatCombo(combo) {
         ArrowLeft: '←',
         ArrowUp: '↑',
         ArrowDown: '↓',
-        ArrowLeft: '←',
         Enter: '回车'
     }
     return combo.split('+').map(p => MAP[p] || p).join(' + ')
@@ -66,7 +65,8 @@ export const useSettingsStore = defineStore('settings', {
             apiLine: saved.apiLine ?? localStorage.getItem('api_line') ?? null,
             songClickMode: saved.songClickMode === 'double' ? 'double' : 'single',
             interfaceMotion: ['on', 'system', 'off'].includes(saved.interfaceMotion) ? saved.interfaceMotion : 'on',
-            lightVisuals: saved.lightVisuals === true
+            lightVisuals: saved.lightVisuals === true,
+            colorScheme: saved.colorScheme === 'dark' ? 'dark' : 'light'
         }
     },
     actions: {
@@ -77,7 +77,8 @@ export const useSettingsStore = defineStore('settings', {
                 apiLine: this.apiLine,
                 songClickMode: this.songClickMode,
                 interfaceMotion: this.interfaceMotion,
-                lightVisuals: this.lightVisuals
+                lightVisuals: this.lightVisuals,
+                colorScheme: this.colorScheme
             }))
             // 同步旧的独立键，方便旧逻辑/外部读取保持同步
             localStorage.setItem('close_action', this.closePrefer)
@@ -109,6 +110,10 @@ export const useSettingsStore = defineStore('settings', {
         },
         setLightVisuals(value) {
             this.lightVisuals = Boolean(value)
+            this.persist()
+        },
+        setColorScheme(value) {
+            this.colorScheme = value === 'dark' ? 'dark' : 'light'
             this.persist()
         }
     }

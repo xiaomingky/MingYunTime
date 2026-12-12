@@ -12,6 +12,8 @@ const props = defineProps({
     title: { type: String, default: '本场评论区' },
     subtitle: { type: String, default: '汇总本场选手评分页下的 5EPlay 用户评论' },
     countUnit: { type: String, default: '条评论' },
+    kicker: { type: String, default: '5EPLAY COMMUNITY' },
+    brand: { type: String, default: '5EPlay' },
     matchMode: Boolean
 })
 const emit = defineEmits(['more'])
@@ -41,7 +43,7 @@ const childrenOf = comment => Array.isArray(comment?.children) ? comment.childre
     <section class="es-comments">
         <header class="es-comments-head">
             <div>
-                <span class="es-kicker">5EPLAY COMMUNITY</span>
+                <span class="es-kicker">{{ kicker }}</span>
                 <h3><MessageSquare :size="17" />{{ title }}</h3>
                 <p>{{ subtitle }}</p>
             </div>
@@ -50,11 +52,11 @@ const childrenOf = comment => Array.isArray(comment?.children) ? comment.childre
         <div class="es-comment-editor">
             <div class="es-comment-editor-avatar"><Send :size="16" /></div>
             <div class="es-comment-editor-main">
-                <p>{{ matchMode ? '登录 5EPlay 后即可参与本场讨论，发表你的看法。' : '登录 5EPlay 后即可参与赛事讨论、发表观点与回复玩家。' }}</p>
-                <a :href="sourceUrl" target="_blank" rel="noopener noreferrer">前往 5EPlay 登录并评论<ExternalLink :size="13" /></a>
+                <p>{{ matchMode ? `登录 ${brand} 后即可参与本场讨论，发表你的看法。` : `登录 ${brand} 后即可参与赛事讨论、发表观点与回复玩家。` }}</p>
+                <a :href="sourceUrl" target="_blank" rel="noopener noreferrer">前往 {{ brand }} 登录并评论<ExternalLink :size="13" /></a>
             </div>
         </div>
-        <div v-if="loading && !comments.length" class="es-comments-state">正在加载 5EPlay 评论…</div>
+        <div v-if="loading && !comments.length" class="es-comments-state">正在加载 {{ brand }} 评论…</div>
         <div v-else-if="error" class="es-comments-state is-error">{{ error }}</div>
         <div v-else-if="!comments.length" class="es-comments-state"><MessageSquare :size="26" />{{ matchMode ? '本场暂无评论' : '本场赛事暂无可展示的 5EPlay 评论' }}</div>
         <ol v-else class="es-comment-list">

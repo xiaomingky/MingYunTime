@@ -16,7 +16,7 @@ export function installInterfaceMotion(settings) {
     syncSystem()
     if (media.addEventListener) media.addEventListener('change', syncSystem)
     else media.addListener(syncSystem)
-    const stop = watch([() => settings.interfaceMotion, () => settings.lightVisuals, systemReduced], () => {
+    const stop = watch([() => settings.interfaceMotion, () => settings.lightVisuals, () => settings.colorScheme, systemReduced], () => {
         document.documentElement.classList.toggle('reduce-motion', shouldReduceMotion(settings.interfaceMotion, systemReduced.value))
         document.documentElement.classList.toggle('light-visuals', settings.lightVisuals)
     }, { immediate: true, flush: 'sync' })

@@ -868,6 +868,9 @@ function registerQQIpcHandlers() {
     ipcMain.handle('qq:radio-lists', async (_, params) => {
         return qqGet('/getRadioLists', {}, params.cookie)
     })
+    ipcMain.handle('qq:radio-songs', async (_, params) => {
+        return qqGet('/getRadioSongs', { radioId: params.radioId, limit: params.limit || 20 }, params.cookie)
+    })
     ipcMain.handle('qq:recommend', async (_, params) => {
         return qqGet('/getRecommend', {}, params.cookie)
     })

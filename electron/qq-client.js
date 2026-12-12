@@ -162,7 +162,7 @@ export class QQClient {
         return ['/getSmartbox', '/getHotkey', '/getAlbumInfo', '/getAlbumTracks', '/getSongLists', '/getSongListCategories',
             '/getSongListDetail', '/getRanks', '/getTopLists', '/getNewDisks', '/getSingerList', '/getSingerHotsong', '/getSingerAlbum', '/getSingerDesc',
             '/getSearchByKey', '/getSongInfo', '/getMusicPlay', '/getLyric', '/batchGetSongInfo', '/getSingerMv', '/getSimilarSinger', '/getSingerStarNum',
-            '/getDigitalAlbumLists', '/getTicketInfo', '/getMv', '/getMvByTag', '/getImageUrl', '/getRadioLists', '/getRecommend', '/user/getUserAvatar', '/getMvPlay', '/batchGetSongLists', '/downloadQQMusic', '/user/getUserPlaylists'].includes(endpoint)
+            '/getDigitalAlbumLists', '/getTicketInfo', '/getMv', '/getMvByTag', '/getImageUrl', '/getRadioLists', '/getRadioSongs', '/getRecommend', '/user/getUserAvatar', '/getMvPlay', '/batchGetSongLists', '/downloadQQMusic', '/user/getUserPlaylists'].includes(endpoint)
     }
 
     async call(endpoint, params = {}, cookie = '') {
@@ -187,6 +187,17 @@ export class QQClient {
         }
         case '/getRadioLists': {
             return this.get('/v8/fcg-bin/fcg_v8_radiolist.fcg', { format: 'json' }, cookie)
+        }
+        case '/getRadioSongs': {
+            const radioId = integer(params.radioId, undefined, 1, 1000000000)
+            const count = integer(params.limit, 20, 1, 50)
+            const data = await this.rpc('music.radioProxy.MbTrackRadioSvr', 'get_radio_track', {
+                id: radioId, num: count, from: 0, scene: 0, song_ids: [], ext: {}, should_count_down: 0,
+                ReqType: 1, FavSongs: [], EntranceSongs: []
+            }, cookie)
+            const tracks = list(data?.tracks, '电台歌曲')
+            return success({ radio: { id: String(data.id || radioId), name: data.name || '' },
+                tracks, hasMore: tracks.length >= count })
         }
         case '/getRecommend': {
             const data = await this.rpc('music.individuation.Recommend', 'GetRecommend', { from: 100, content_type: 0, page: 0, num: limit() }, cookie)

@@ -64,6 +64,8 @@ const routes = [
     { path: '/entertainment', name: 'Esports', component: () => import('../views/Esports.vue') },
     { path: '/entertainment/:game/match/:matchId', name: 'EsportsMatch', component: () => import('../views/EsportsMatch.vue') },
     { path: '/entertainment/:game/event/:eventId', name: 'EsportsEvent', component: () => import('../views/EsportsEvent.vue') },
+    { path: '/entertainment/:game/team/:teamId', name: 'EsportsTeam', component: () => import('../views/EsportsTeam.vue') },
+    { path: '/entertainment/:game/player/:playerId', name: 'EsportsPlayer', component: () => import('../views/EsportsPlayer.vue') },
     // ========== 网易云平台路由（默认） ==========
     {
         path: '/',

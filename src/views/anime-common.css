@@ -551,3 +551,170 @@
     padding: 0 4px;
     user-select: none;
 }
+
+/* Shared cinematic surface for anime, film and Bilibili discovery. */
+.editorial-shell .anime-view,
+.editorial-shell .movie-page.anime-view,
+.editorial-shell .bili-video-view {
+    --section-accent: var(--editorial-accent);
+    min-height: 100%;
+    padding: 28px clamp(24px, 3.2vw, 52px) 56px;
+    color: var(--editorial-text);
+    background:
+        radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--section-accent) 8%, transparent), transparent 34rem),
+        var(--editorial-bg);
+    font-family: var(--editorial-font);
+}
+.editorial-shell .bili-video-view { --section-accent: #00a1d6; }
+.editorial-shell .movie-page.anime-view { --section-accent: #cb5668; }
+.editorial-shell .anime-view .page-header { min-height: 54px; margin-bottom: 22px; }
+.editorial-shell .anime-view .page-title {
+    color: var(--editorial-text); font-size: clamp(28px, 3vw, 38px); font-weight: 730;
+    letter-spacing: -.045em; line-height: 1.15;
+}
+.editorial-shell .anime-view .page-title :is(svg, .title-icon) { color: var(--section-accent); }
+.editorial-shell .anime-view .source-tabs {
+    gap: 3px; padding: 4px; border: 1px solid var(--editorial-line); border-radius: 9px;
+    background: var(--editorial-rail); box-shadow: 0 7px 22px #09090c12;
+}
+.editorial-shell .anime-view .source-tab {
+    min-height: 32px; padding: 0 12px; border-radius: 6px; color: var(--editorial-muted);
+    font: 600 12px/1 var(--editorial-font); transition: color .2s, background .2s, transform .2s;
+}
+.editorial-shell .anime-view .source-tab:hover { color: var(--editorial-text); background: var(--editorial-raised); }
+.editorial-shell .anime-view .source-tab.active { color: white; background: var(--section-accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--section-accent) 24%, transparent); }
+.editorial-shell .anime-view .bili-cat-tabs { border: 1px solid var(--editorial-line); border-radius: 9px; padding: 4px; background: var(--editorial-rail); box-shadow: 0 7px 22px #09090c12; }
+.editorial-shell .anime-view .bili-cat-tab { border-radius: 6px; color: var(--editorial-muted); transition: color .2s, background .2s, transform .2s; }
+.editorial-shell .anime-view .bili-cat-tab:hover { color: #008eca; background: color-mix(in srgb, #00a1d6 9%, var(--editorial-rail)); }
+.editorial-shell .anime-view .bili-cat-tab.active { color: #fff; background: #008bd2; box-shadow: 0 4px 12px #008bd236; }
+.editorial-shell .anime-view .search-bar {
+    max-width: 720px; min-height: 48px; margin-bottom: 25px; padding: 5px 6px 5px 16px;
+    border: 1px solid var(--editorial-line); border-radius: 9px; background: var(--editorial-rail);
+    box-shadow: 0 8px 26px #09090c10; transition: border-color .2s, box-shadow .2s;
+}
+.editorial-shell .anime-view .search-bar:focus-within { border-color: color-mix(in srgb, var(--section-accent) 55%, var(--editorial-line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 10%, transparent); }
+.editorial-shell .anime-view .search-bar input { color: var(--editorial-text); background: transparent !important; font: 13px/1.5 var(--editorial-font); }
+.editorial-shell .anime-view .search-bar input::placeholder { color: var(--editorial-muted); }
+.editorial-shell .anime-view .search-icon { color: var(--editorial-muted); }
+.editorial-shell .anime-view :is(.search-btn, .back-btn, .refresh-btn, .pagination .page-btn, .pagination .page-num) {
+    border-radius: 7px; font: 600 12px/1 var(--editorial-font); transition: color .2s, background .2s, border-color .2s, transform .2s, box-shadow .2s;
+}
+.editorial-shell .anime-view .search-btn { min-height: 36px; padding-inline: 15px; background: var(--section-accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--section-accent) 20%, transparent); }
+.editorial-shell .anime-view .back-btn, .editorial-shell .anime-view .refresh-btn { color: var(--editorial-muted); border-color: var(--editorial-line); background: var(--editorial-rail); box-shadow: none; }
+.editorial-shell .anime-view :is(.back-btn, .refresh-btn):hover:not(:disabled) { color: var(--editorial-text); border-color: var(--section-accent); background: var(--editorial-raised); }
+.editorial-shell .anime-view .carousel { height: clamp(250px, 26vw, 352px); margin-bottom: 30px; border: 1px solid #ffffff18; border-radius: 14px; background: var(--editorial-raised); box-shadow: 0 20px 50px #08080c30; }
+.editorial-shell .anime-view .carousel-mask { background: linear-gradient(90deg, #08090de8 0%, #08090d9e 40%, #08090d14 100%), linear-gradient(0deg, #08090d62, transparent 45%); }
+.editorial-shell .anime-view .carousel-caption { bottom: 32px; left: clamp(24px, 4vw, 54px); right: 54px; }
+.editorial-shell .anime-view .carousel-title { max-width: 680px; font-size: clamp(25px, 3vw, 38px); line-height: 1.16; letter-spacing: -.035em; font-weight: 720; }
+.editorial-shell .anime-view .carousel-desc { max-width: 620px; color: #ffffffbd; line-height: 1.7; }
+.editorial-shell .anime-view .carousel-arrow { width: 38px; height: 38px; border: 1px solid #ffffff55; background: #11141a9c; backdrop-filter: blur(12px); }
+.editorial-shell .anime-view .carousel-arrow:hover { background: var(--section-accent); }
+.editorial-shell .anime-view .dot.active { background: var(--section-accent); }
+.editorial-shell .anime-view .category-nav { gap: 10px; margin-bottom: 33px; }
+.editorial-shell .anime-view .category-card {
+    min-height: 84px; justify-content: center; border: 1px solid var(--editorial-line); border-radius: 9px;
+    color: var(--editorial-muted); background: var(--editorial-rail); box-shadow: 0 8px 20px #09090c0c;
+    transition: transform .25s var(--motion-ease), border-color .2s, color .2s, background .2s;
+}
+.editorial-shell .anime-view .category-card :is(svg, img) { color: var(--section-accent); }
+.editorial-shell .anime-view .category-card:hover { color: var(--editorial-text); border-color: color-mix(in srgb, var(--section-accent) 45%, var(--editorial-line)); background: var(--editorial-raised); box-shadow: 0 12px 26px #09090c18; transform: translateY(-3px); }
+.editorial-shell .anime-view .section { margin-bottom: 36px; }
+.editorial-shell .anime-view .section-header { margin-bottom: 16px; }
+.editorial-shell .anime-view .section-title { padding-left: 0; border: 0; color: var(--editorial-text); font-size: 20px; letter-spacing: -.025em; }
+.editorial-shell .anime-view .section-title::before { content: ''; width: 3px; height: 19px; margin-right: 2px; border-radius: 3px; background: var(--section-accent); }
+.editorial-shell .anime-view .anime-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; }
+.editorial-shell .anime-view .anime-card {
+    border: 1px solid var(--editorial-line); border-radius: 9px; background: var(--editorial-rail);
+    box-shadow: 0 7px 24px #09090c12; transition: transform .3s var(--motion-ease), border-color .2s, box-shadow .3s;
+    animation: editorial-card-in .45s var(--motion-ease) both;
+}
+.editorial-shell .anime-view .anime-card:nth-child(6n + 2) { animation-delay: 35ms; }
+.editorial-shell .anime-view .anime-card:nth-child(6n + 3) { animation-delay: 70ms; }
+.editorial-shell .anime-view .anime-card:nth-child(6n + 4) { animation-delay: 105ms; }
+.editorial-shell .anime-view .anime-card:nth-child(6n + 5) { animation-delay: 140ms; }
+.editorial-shell .anime-view .anime-card:hover { transform: translateY(-5px); border-color: color-mix(in srgb, var(--section-accent) 50%, var(--editorial-line)); box-shadow: 0 16px 34px #09090c25; }
+.editorial-shell .anime-view .cover-wrapper { background: var(--editorial-raised); }
+.editorial-shell .anime-view .cover { transition: transform .55s var(--motion-ease), filter .3s; }
+.editorial-shell .anime-view .anime-card:hover .cover { transform: scale(1.045); filter: saturate(1.06); }
+.editorial-shell .anime-view .anime-info { padding: 9px 8px 11px; text-align: left; }
+.editorial-shell .anime-view .anime-title { padding: 3px 2px; color: var(--editorial-text); font-size: 13px; font-weight: 620; }
+.editorial-shell .anime-view .anime-desc { padding-inline: 2px; color: var(--editorial-muted); }
+.editorial-shell .anime-view .ranking-list { padding: 6px; border: 1px solid var(--editorial-line); border-radius: 10px; background: var(--editorial-rail); box-shadow: 0 8px 24px #09090c10; }
+.editorial-shell .anime-view .ranking-item { min-height: 76px; padding: 9px; border-bottom: 1px solid var(--editorial-line); border-radius: 7px; }
+.editorial-shell .anime-view .ranking-item:last-child { border-bottom: 0; }
+.editorial-shell .anime-view .ranking-item:hover { background: color-mix(in srgb, var(--section-accent) 7%, var(--editorial-rail)); }
+.editorial-shell .anime-view .ranking-no { color: var(--editorial-muted); font: 700 18px/1 var(--editorial-font); }
+.editorial-shell .anime-view .ranking-no.top { color: var(--section-accent); }
+.editorial-shell .anime-view .ranking-cover, .editorial-shell .anime-view .ranking-cover-wide { border-radius: 6px; }
+.editorial-shell .anime-view .ranking-title { color: var(--editorial-text); font-weight: 620; }
+.editorial-shell .anime-view .ranking-desc, .editorial-shell .anime-view .results-info { color: var(--editorial-muted); }
+.editorial-shell .anime-view .horizontal-scroll::-webkit-scrollbar-thumb { background: var(--editorial-line); }
+.editorial-shell .anime-view .pagination .page-btn, .editorial-shell .anime-view .pagination .page-num { color: var(--editorial-muted); border-color: var(--editorial-line); background: var(--editorial-rail); }
+.editorial-shell .anime-view .pagination .page-num.active { color: #fff; border-color: var(--section-accent); background: var(--section-accent); box-shadow: 0 5px 15px color-mix(in srgb, var(--section-accent) 28%, transparent); }
+.editorial-shell .anime-view :is(.loading, .empty) { color: var(--editorial-muted); }
+.editorial-shell .anime-view .empty p { color: var(--editorial-text); }
+.editorial-shell .anime-view :is(.cover-placeholder, .ranking-cover-placeholder) { color: var(--editorial-muted); background: var(--editorial-raised); }
+.editorial-shell .bili-video-view .bili-home-layout { gap: 24px; }
+.editorial-shell .bili-video-view .bili-main { min-width: 0; }
+.editorial-shell .bili-video-view .bili-aside { padding: 14px; border: 1px solid var(--editorial-line); border-radius: 10px; background: var(--editorial-rail); }
+.editorial-shell .bili-video-view .bili-grid { gap: 18px 16px; }
+.editorial-shell .bili-video-view .bili-card {
+    overflow: hidden; border: 1px solid var(--editorial-line); border-radius: 9px;
+    background: var(--editorial-rail); box-shadow: 0 7px 22px #09090c12;
+    transition: transform .3s var(--motion-ease), border-color .2s, box-shadow .3s;
+    animation: editorial-card-in .45s var(--motion-ease) both;
+}
+.editorial-shell .bili-video-view .bili-card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, #00a1d6 52%, var(--editorial-line)); box-shadow: 0 15px 32px #09090c22; }
+.editorial-shell .bili-video-view .bili-cover { background: var(--editorial-raised); }
+.editorial-shell .bili-video-view .bili-cover img { transition: transform .55s var(--motion-ease); }
+.editorial-shell .bili-video-view .bili-card:hover .bili-cover img { transform: scale(1.045); }
+.editorial-shell .bili-video-view .bili-info { padding: 10px 11px 12px; }
+.editorial-shell .bili-video-view .bili-title { color: var(--editorial-text); font-weight: 620; line-height: 1.55; }
+.editorial-shell .bili-video-view .bili-author { color: var(--editorial-muted); }
+.editorial-shell .bili-video-view .bili-section { border-color: #00a1d6; }
+.editorial-shell .bili-video-view .bili-brand { color: #00a1d6; }
+.editorial-shell[data-color-scheme="dark"] .bili-video-view .bili-brand { color: #65d8f4; }
+.editorial-shell .bili-video-view .bili-login-wrap :is(button, .login-trigger) { border-radius: 7px; }
+.editorial-shell .bili-video-view .region-nav {
+    border: 1px solid var(--editorial-line); border-radius: 10px; background: var(--editorial-rail);
+    box-shadow: 0 8px 24px #09090c10;
+}
+.editorial-shell .bili-video-view .region-tab { color: var(--editorial-muted); border-radius: 7px; }
+.editorial-shell .bili-video-view .region-tab:hover { color: #00a1d6; background: color-mix(in srgb, #00a1d6 10%, var(--editorial-rail)); }
+.editorial-shell .bili-video-view .region-indicator { border-radius: 7px; background: #00a1d6; }
+.editorial-shell .bili-video-view .region-tab.active { color: #fff; }
+.editorial-shell .bili-video-view .search-bar {
+    gap: 9px; padding: 6px 7px 6px 15px; border: 1px solid var(--editorial-line); border-radius: 10px;
+    background: var(--editorial-rail); box-shadow: 0 8px 24px #09090c10;
+}
+.editorial-shell .bili-video-view .search-bar:focus-within { border-color: #00a1d6; box-shadow: 0 0 0 3px #00a1d615; }
+.editorial-shell .bili-video-view .search-bar .search-icon { color: var(--editorial-muted); }
+.editorial-shell .bili-video-view .search-bar input { min-height: 36px; background: transparent !important; color: var(--editorial-text); box-shadow: none; }
+.editorial-shell .bili-video-view .search-bar input::placeholder { color: var(--editorial-muted); }
+.editorial-shell .bili-video-view .search-type-tabs .cs-trigger { color: var(--editorial-text); border-color: var(--editorial-line); background: var(--editorial-rail); }
+.editorial-shell .bili-video-view .search-type-tabs { border: 1px solid var(--editorial-line); background: var(--editorial-rail); box-shadow: 0 6px 18px #09090c12; }
+.editorial-shell .bili-video-view .search-type-tabs .cs-trigger { color: var(--editorial-text) !important; background: transparent !important; box-shadow: none !important; }
+.editorial-shell .bili-video-view .search-type-tabs .cs-trigger:hover { background: var(--editorial-raised) !important; }
+.editorial-shell .bili-video-view .search-type-tabs .cs-sel-order .cs-trigger { border-left-color: var(--editorial-line); }
+.editorial-shell .bili-video-view .page-header .refresh-btn { border-color: var(--editorial-line); background: var(--editorial-rail); color: var(--editorial-muted); box-shadow: none; }
+.editorial-shell .bili-video-view .page-header .refresh-btn:hover:not(:disabled) { border-color: #00a1d6; color: #00a1d6; background: var(--editorial-raised); }
+.editorial-shell .bili-video-view .ranking-list { padding: 8px; border: 1px solid var(--editorial-line); border-radius: 10px; background: var(--editorial-rail); box-shadow: 0 8px 24px #09090c10; }
+.editorial-shell .bili-video-view .ranking-item { min-height: 72px; padding: 9px; border-bottom: 1px solid var(--editorial-line); border-radius: 7px; transition: background .18s; }
+.editorial-shell .bili-video-view .ranking-item:last-child { border-bottom: 0; }
+.editorial-shell .bili-video-view .ranking-item:hover { background: var(--editorial-raised); }
+.editorial-shell .bili-video-view .ranking-title { color: var(--editorial-text); }
+.editorial-shell .bili-video-view .ranking-desc { color: var(--editorial-muted); }
+.editorial-shell .bili-video-view .ranking-no { color: var(--editorial-muted); }
+.editorial-shell .bili-video-view .ranking-no.top { color: #00a1d6; }
+.editorial-shell .bili-video-view .ranking-cover-placeholder { background: var(--editorial-raised); color: var(--editorial-muted); }
+.editorial-shell .bili-video-view .bili-search-input,
+.editorial-shell .bili-video-view .bili-search-bar { color: var(--editorial-text); background: var(--editorial-rail); border-color: var(--editorial-line); }
+.editorial-shell .bili-video-view .bili-category-nav { border-color: var(--editorial-line); }
+.editorial-shell .bili-video-view .bili-category-nav button.active { color: #00a1d6; }
+.editorial-shell[data-color-scheme="dark"] .bili-video-view .bili-category-nav button.active { color: #65d8f4; }
+@keyframes editorial-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) {
+    .editorial-shell .anime-view, .editorial-shell .movie-page.anime-view, .editorial-shell .bili-video-view { padding: 20px 16px 38px; }
+    .editorial-shell .anime-view .carousel { height: 230px; }
+    .editorial-shell .anime-view .category-nav { grid-template-columns: repeat(4, 1fr); }
+}

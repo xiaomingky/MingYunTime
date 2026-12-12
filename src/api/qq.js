@@ -119,6 +119,7 @@ export const qqImageUrl = (id, size = '300x300') => invoke('qq:image-url', { id,
 export const qqDigitalAlbums = (limit = 20, page = 1) => invoke('qq:digital-albums', { limit, page })
 export const qqDownload = (songmid, quality = '128', cookie = '') => invoke('qq:download', { songmid, quality, cookie })
 export const qqRadioLists = () => invoke('qq:radio-lists')
+export const qqRadioSongs = (radioId, limit = 20, cookie = '') => invoke('qq:radio-songs', { radioId, limit, cookie })
 export const qqRecommend = () => invoke('qq:recommend')
 export const qqTicketInfo = () => invoke('qq:ticket-info')
 
