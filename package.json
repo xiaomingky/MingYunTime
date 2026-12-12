@@ -1,6 +1,6 @@
 {
   "name": "MingYunTime",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "main": "dist-electron/main.js",
   "repository": {
     "type": "git",

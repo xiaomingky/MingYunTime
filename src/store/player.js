@@ -59,6 +59,114 @@ const KUGOU_QUALITY_FALLBACK = {
     '128': ['128', '320']
 }
 
+// 音效广场（Web Audio 等效实现）：参数来自本地 ViPER 预设的听感复刻
+const SOUND_EFFECTS = {
+    'none': { label: '关闭', makeup: 1, stages: [] },
+    'vocal': {
+        label: '纯净人声', makeup: 2.0,
+        stages: [
+            { type: 'highpass', freq: 110 },
+            { type: 'peak', freq: 300, gain: -5, q: 1.0 },
+            { type: 'peak', freq: 2800, gain: 6, q: 1.2 },
+            { type: 'peak', freq: 7500, gain: 3, q: 0.8 }
+        ]
+    },
+    'bass': {
+        label: '超重低音', makeup: 1.8,
+        stages: [
+            { type: 'lowshelf', freq: 80, gain: 12 },
+            { type: 'peak', freq: 160, gain: 5, q: 0.8 },
+            { type: 'highshelf', freq: 6000, gain: -3 },
+            { type: 'compress', threshold: -18, ratio: 4 }
+        ]
+    },
+    '3d': {
+        label: '3D丽音', makeup: 2.0,
+        stages: [
+            { type: 'widen', delay: 0.012, amount: 0.45 },
+            { type: 'highshelf', freq: 6000, gain: 2 }
+        ]
+    },
+    'rotate': {
+        label: '3D旋转', makeup: 2.0,
+        stages: [{ type: 'rotate', rate: 0.3, depth: 0.95 }]
+    },
+    'concert': {
+        label: '演唱会', makeup: 2.8,
+        stages: [
+            { type: 'reverb', seconds: 1.6, decay: 2.6, level: 0.8 },
+            { type: 'highshelf', freq: 5000, gain: 3 }
+        ]
+    },
+    'dolbyCrystal': {
+        label: '杜比水晶', makeup: 2.6,
+        stages: [
+            { type: 'eq10', gains: [2.4, 3.3, 3.3, 2.4, 0.4, 2.2, 2.9, 3.9, 3.6, 1.5] },
+            { type: 'widen', delay: 0.012, amount: 0.4 },
+            { type: 'reverb', seconds: 0.9, decay: 3.2, level: 0.45 },
+            { type: 'lowshelf', freq: 100, gain: 5 },
+            { type: 'peak', freq: 3500, gain: 5, q: 1.2 }
+        ]
+    },
+    'dolbyPro': {
+        label: '杜比逻辑', makeup: 3.0,
+        stages: [
+            { type: 'eq10', gains: [5.6, 4.8, 2.8, 0, 0, 0, 0, -0.5, 2.8, 4] },
+            { type: 'widen', delay: 0.018, amount: 0.55 },
+            { type: 'reverb', seconds: 1.2, decay: 2.8, level: 0.6 },
+            { type: 'lowshelf', freq: 78, gain: 8 },
+            { type: 'peak', freq: 3500, gain: 2, q: 1.2 }
+        ]
+    },
+    'surround': {
+        label: '高保真环绕', makeup: 2.4,
+        stages: [
+            { type: 'eq10', gains: [3, 2, 1, 0, 0, 1, 2, 3, 3, 2] },
+            { type: 'widen', delay: 0.015, amount: 0.5 },
+            { type: 'reverb', seconds: 1.1, decay: 2.8, level: 0.5 }
+        ]
+    },
+    'cinematic': {
+        label: '影院', makeup: 2.8,
+        stages: [
+            { type: 'eq10', gains: [4, 3, 2, 1, 0, 1, 2, 3, 4, 3] },
+            { type: 'reverb', seconds: 1.8, decay: 2.4, level: 0.75 },
+            { type: 'widen', delay: 0.016, amount: 0.6 }
+        ]
+    },
+    'live': {
+        label: '现场演唱会', makeup: 2.7,
+        stages: [
+            { type: 'eq10', gains: [2, 2, 1, 0, 0, 1, 2, 3, 3, 2] },
+            { type: 'reverb', seconds: 2.2, decay: 2.2, level: 0.8 },
+            { type: 'highshelf', freq: 5000, gain: 2 }
+        ]
+    },
+    'livehouse': {
+        label: 'LiveHouse', makeup: 2.6,
+        stages: [
+            { type: 'eq10', gains: [3, 2, 1, 0, 0, 1, 2, 3, 4, 3] },
+            { type: 'reverb', seconds: 1.3, decay: 2.6, level: 0.7 },
+            { type: 'widen', delay: 0.01, amount: 0.4 }
+        ]
+    },
+    'valhalla': {
+        label: '大厅混响', makeup: 3.0,
+        stages: [
+            { type: 'reverb', seconds: 2.8, decay: 2.0, level: 0.9 },
+            { type: 'highshelf', freq: 6000, gain: 2 }
+        ]
+    },
+    'lively': {
+        label: '节奏增强', makeup: 2.0,
+        stages: [
+            { type: 'eq10', gains: [4, 3, 2, 1, 0, -1, 0, 2, 3, 3] },
+            { type: 'widen', delay: 0.008, amount: 0.35 },
+            { type: 'lowshelf', freq: 90, gain: 6 }
+        ]
+    }
+}
+
 const makeQueueItemId = () => `queue-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 const readStoredJson = (key, fallback) => {
     try {
@@ -184,6 +292,16 @@ export const usePlayerStore = defineStore('player', {
         eqFilters: [],
         eqDryGain: null,
         eqWetGain: null,
+        soundEffect: localStorage.getItem('sound_effect') || 'none',
+        fxInput: null,
+        fxDryGain: null,
+        fxWetGain: null,
+        fxMakeup: null,
+        fxLimiter: null,
+        fxNodes: [],
+        fxFirstNode: null,
+        fxLfo: null,
+        fxIrCache: {},
         eqPresets: {
             'default': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             'pop': [3, 2, 1, 0, -1, -1, 0, 1, 2, 3],
@@ -404,8 +522,22 @@ export const usePlayerStore = defineStore('player', {
                 this.eqDryGain = this.ctx.createGain()
                 this.eqWetGain = this.ctx.createGain()
 
+                // 音效总线：EQ 干湿声都先进入 fxInput，音效对 EQ 开关无依赖
+                this.fxInput = this.ctx.createGain()
+                this.fxDryGain = this.ctx.createGain()
+                this.fxWetGain = this.ctx.createGain()
+                this.fxMakeup = this.ctx.createGain()
+                this.fxLimiter = this.ctx.createDynamicsCompressor()
+                this.fxLimiter.threshold.value = -3
+                this.fxLimiter.ratio.value = 12
+                this.fxLimiter.attack.value = 0.003
+                this.fxLimiter.release.value = 0.1
+                this.fxNodes = []
+                this.fxFirstNode = null
+                this.fxLfo = null
+
                 this.source.connect(this.eqDryGain)
-                this.eqDryGain.connect(this.analyser)
+                this.eqDryGain.connect(this.fxInput)
 
                 if (this.eqFilters.length) {
                     this.source.connect(this.eqFilters[0])
@@ -413,8 +545,14 @@ export const usePlayerStore = defineStore('player', {
                         this.eqFilters[i].connect(this.eqFilters[i + 1])
                     }
                     this.eqFilters[this.eqFilters.length - 1].connect(this.eqWetGain)
-                    this.eqWetGain.connect(this.analyser)
+                    this.eqWetGain.connect(this.fxInput)
                 }
+
+                this.fxInput.connect(this.fxDryGain)
+                this.fxDryGain.connect(this.analyser)
+                this.fxWetGain.connect(this.fxMakeup)
+                this.fxMakeup.connect(this.fxLimiter)
+                this.fxLimiter.connect(this.analyser)
 
                 // 根据 eqEnabled 切换干湿声比例，避免反复 disconnect/connect 导致节点失效
                 const now = this.ctx.currentTime
@@ -427,6 +565,7 @@ export const usePlayerStore = defineStore('player', {
                 this.analyser.connect(this.volumeGain)
                 this.volumeGain.connect(this.ctx.destination)
                 this._applyVolume()
+                this.applySoundEffect()
                 await this._applyAudioDevice()
             } catch (e) {
                 console.error('rebuildAudioGraph error:', e)
@@ -2855,6 +2994,143 @@ export const usePlayerStore = defineStore('player', {
                     this.eqFilters[index].gain.value = gain
                 }
             }
+        },
+
+        _trackFxNode(node) {
+            this.fxNodes.push(node)
+            return node
+        },
+        _makeReverbBuffer(seconds, decay) {
+            const key = `${seconds}-${decay}`
+            if (this.fxIrCache[key]) return this.fxIrCache[key]
+            const rate = this.ctx.sampleRate
+            const length = Math.max(1, Math.floor(rate * seconds))
+            const buffer = this.ctx.createBuffer(2, length, rate)
+            for (let ch = 0; ch < 2; ch++) {
+                const data = buffer.getChannelData(ch)
+                for (let i = 0; i < length; i++) {
+                    const t = i / length
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * 0.7
+                }
+            }
+            this.fxIrCache[key] = buffer
+            return buffer
+        },
+        _createSoundEffectStage(stage, input) {
+            const ctx = this.ctx
+            if (stage.type === 'eq10') {
+                const freqs = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+                let out = input
+                stage.gains.forEach((gain, i) => {
+                    const filter = this._trackFxNode(ctx.createBiquadFilter())
+                    filter.type = 'peaking'
+                    filter.frequency.value = freqs[i]
+                    filter.Q.value = 1.0
+                    filter.gain.value = gain
+                    out.connect(filter)
+                    out = filter
+                })
+                return out
+            }
+            if (stage.type === 'compress') {
+                const comp = this._trackFxNode(ctx.createDynamicsCompressor())
+                comp.threshold.value = stage.threshold ?? -18
+                comp.ratio.value = stage.ratio ?? 4
+                comp.knee.value = 6
+                comp.attack.value = 0.004
+                comp.release.value = 0.18
+                input.connect(comp)
+                return comp
+            }
+            if (stage.type === 'widen') {
+                const splitter = this._trackFxNode(ctx.createChannelSplitter(2))
+                const merger = this._trackFxNode(ctx.createChannelMerger(2))
+                const delayL = this._trackFxNode(ctx.createDelay(0.1))
+                const delayR = this._trackFxNode(ctx.createDelay(0.1))
+                const gainL = this._trackFxNode(ctx.createGain())
+                const gainR = this._trackFxNode(ctx.createGain())
+                delayL.delayTime.value = stage.delay || 0.012
+                delayR.delayTime.value = stage.delay || 0.012
+                gainL.gain.value = stage.amount ?? 0.45
+                gainR.gain.value = stage.amount ?? 0.45
+                input.connect(splitter)
+                splitter.connect(merger, 0, 0)
+                splitter.connect(merger, 1, 1)
+                splitter.connect(delayL, 0)
+                delayL.connect(gainL)
+                gainL.connect(merger, 0, 1)
+                splitter.connect(delayR, 1)
+                delayR.connect(gainR)
+                gainR.connect(merger, 0, 0)
+                return merger
+            }
+            if (stage.type === 'rotate') {
+                const panner = this._trackFxNode(ctx.createStereoPanner())
+                const lfo = this._trackFxNode(ctx.createOscillator())
+                const depth = this._trackFxNode(ctx.createGain())
+                lfo.frequency.value = stage.rate || 0.3
+                depth.gain.value = stage.depth ?? 0.95
+                lfo.connect(depth)
+                depth.connect(panner.pan)
+                lfo.start()
+                this.fxLfo = lfo
+                input.connect(panner)
+                return panner
+            }
+            if (stage.type === 'reverb') {
+                const convolver = this._trackFxNode(ctx.createConvolver())
+                const level = this._trackFxNode(ctx.createGain())
+                convolver.normalize = true
+                convolver.buffer = this._makeReverbBuffer(stage.seconds || 1.2, stage.decay || 2.5)
+                level.gain.value = stage.level ?? 0.7
+                input.connect(convolver)
+                convolver.connect(level)
+                return level
+            }
+            const filter = this._trackFxNode(ctx.createBiquadFilter())
+            filter.type = stage.type === 'peak' ? 'peaking' : stage.type
+            filter.frequency.value = stage.freq || 1000
+            if (stage.gain !== undefined) filter.gain.value = stage.gain
+            if (stage.q !== undefined) filter.Q.value = stage.q
+            input.connect(filter)
+            return filter
+        },
+        applySoundEffect() {
+            if (!this.ctx || !this.fxInput || !this.fxWetGain) return
+            if (this.fxFirstNode) {
+                try { this.fxInput.disconnect(this.fxFirstNode) } catch (e) {}
+            }
+            this.fxNodes.forEach(node => { try { node.disconnect() } catch (e) {} })
+            this.fxNodes = []
+            this.fxFirstNode = null
+            if (this.fxLfo) {
+                try { this.fxLfo.stop() } catch (e) {}
+                this.fxLfo = null
+            }
+
+            const def = SOUND_EFFECTS[this.soundEffect] || SOUND_EFFECTS.none
+            const now = this.ctx.currentTime
+            if (!def.stages || !def.stages.length) {
+                this.fxDryGain.gain.setValueAtTime(1, now)
+                this.fxWetGain.gain.setValueAtTime(0, now)
+                return
+            }
+
+            const chainInput = this._trackFxNode(this.ctx.createGain())
+            this.fxInput.connect(chainInput)
+            this.fxFirstNode = chainInput
+            let out = chainInput
+            def.stages.forEach(stage => { out = this._createSoundEffectStage(stage, out) })
+            out.connect(this.fxWetGain)
+            this.fxMakeup.gain.setValueAtTime(def.makeup || 2, now)
+            this.fxDryGain.gain.setValueAtTime(0, now)
+            this.fxWetGain.gain.setValueAtTime(1, now)
+        },
+        setSoundEffect(key) {
+            if (!SOUND_EFFECTS[key]) key = 'none'
+            this.soundEffect = key
+            try { localStorage.setItem('sound_effect', key) } catch (e) {}
+            this.applySoundEffect()
         },
 
         // ========== QQ 平台扩展 actions ==========

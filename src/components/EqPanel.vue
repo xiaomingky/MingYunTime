@@ -27,6 +27,23 @@ const presetColors = {
     'bass': '#F97316'
 }
 
+const soundEffectLabels = {
+    'none': '关闭',
+    'vocal': '纯净人声',
+    'bass': '超重低音',
+    '3d': '3D丽音',
+    'rotate': '3D旋转',
+    'concert': '演唱会',
+    'dolbyCrystal': '杜比水晶',
+    'dolbyPro': '杜比逻辑',
+    'surround': '高保真环绕',
+    'cinematic': '影院',
+    'live': '现场',
+    'livehouse': 'LiveHouse',
+    'valhalla': '大厅混响',
+    'lively': '节奏增强'
+}
+
 const bandLabels = ['32', '64', '125', '250', '500', '1K', '2K', '4K', '8K', '16K']
 const dbRange = [-12, -9, -6, -3, 0, 3, 6, 9, 12]
 
@@ -156,6 +173,21 @@ const onSliderLeave = () => {
                     </button>
                 </div>
 
+                <div class="sound-effect-section">
+                    <div class="sound-effect-title">音效</div>
+                    <div class="sound-effect-buttons">
+                        <button
+                            v-for="(label, key) in soundEffectLabels"
+                            :key="key"
+                            class="effect-btn"
+                            :class="{ active: playerStore.soundEffect === key }"
+                            @click="playerStore.setSoundEffect(key)"
+                        >
+                            {{ label }}
+                        </button>
+                    </div>
+                </div>
+
                 <div class="eq-body">
                     <div class="eq-db-scale">
                         <span v-for="db in dbRange" :key="db" class="db-mark">{{ db }}</span>
@@ -256,7 +288,7 @@ const onSliderLeave = () => {
     border-radius: 16px;
     box-shadow: 0 8px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
     padding: 20px 24px 16px;
-    width: 480px;
+    width: 560px;
     z-index: 10001;
     user-select: none;
     -webkit-user-select: none;
@@ -371,6 +403,50 @@ const onSliderLeave = () => {
     font-weight: 600;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
     transform: translateY(-1px);
+}
+
+.sound-effect-section {
+    margin-bottom: 16px;
+    padding: 10px 14px 12px;
+    background: #fafbfc;
+    border-radius: 12px;
+}
+
+.sound-effect-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    margin-bottom: 8px;
+}
+
+.sound-effect-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.effect-btn {
+    font-size: 12px;
+    padding: 5px 11px;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 20px;
+    background: #fff;
+    color: #555;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-weight: 500;
+}
+
+.effect-btn:hover {
+    border-color: #bbb;
+    color: #333;
+}
+
+.effect-btn.active {
+    color: #fff;
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    font-weight: 600;
 }
 
 .eq-body {
